@@ -2,7 +2,7 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
 import { User, IUser } from '../users/user.model';
-import { RefreshToken } from './refresh-token.model';
+import { RefreshToken, IRefreshToken } from './refresh-token.model';
 import { env } from '../../config/env';
 import { JwtUserPayload } from '../../shared/types/express';
 import { ConflictError, UnauthorizedError } from '../../shared/errors';
@@ -27,7 +27,7 @@ export class AuthService {
    */
   public async generateTokenPair(user: IUser, context: TokenIssueContext = {}): Promise<TokenPair> {
     const accessToken = this.generateAccessToken(user);
-    const refreshToken = await this.createRefreshToken(user._id, context);
+    const { token: refreshToken } = await this.createRefreshToken(user._id, context);
     return { accessToken, refreshToken };
   }
 
@@ -52,12 +52,12 @@ export class AuthService {
   public async createRefreshToken(
     userId: IUser['_id'],
     context: TokenIssueContext = {}
-  ): Promise<string> {
+  ): Promise<{ token: string; record: IRefreshToken }> {
     const refreshToken = crypto.randomBytes(32).toString('hex');
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + REFRESH_TOKEN_TTL_DAYS);
 
-    await RefreshToken.create({
+    const record = await RefreshToken.create({
       userId,
       tokenHash: this.hashRefreshToken(refreshToken),
       expiresAt,
@@ -65,7 +65,7 @@ export class AuthService {
       ip: context.ip,
     });
 
-    return refreshToken;
+    return { token: refreshToken, record };
   }
 
   public hashRefreshToken(token: string): string {
@@ -146,6 +146,64 @@ export class AuthService {
 
     const token = this.generateAccessToken(user);
     return { user, token };
+  }
+
+  /**
+   * Validates a refresh token, rotates it, and returns a new token pair.
+   */
+  public async refreshTokens(
+    refreshToken: string,
+    context: TokenIssueContext = {}
+  ): Promise<{ user: IUser; tokens: TokenPair }> {
+    const tokenHash = this.hashRefreshToken(refreshToken);
+    const storedToken = await RefreshToken.findOne({ tokenHash });
+
+    if (!storedToken) {
+      throw new UnauthorizedError('Invalid or expired refresh token');
+    }
+
+    if (storedToken.revokedAt) {
+      await RefreshToken.updateMany(
+        { userId: storedToken.userId, revokedAt: { $exists: false } },
+        { revokedAt: new Date() }
+      );
+      throw new UnauthorizedError('Invalid or expired refresh token');
+    }
+
+    if (storedToken.expiresAt < new Date()) {
+      throw new UnauthorizedError('Invalid or expired refresh token');
+    }
+
+    const user = await User.findById(storedToken.userId);
+    if (!user) {
+      throw new UnauthorizedError('Invalid or expired refresh token');
+    }
+
+    const accessToken = this.generateAccessToken(user);
+    const { token: newRefreshToken, record: newRecord } = await this.createRefreshToken(
+      user._id,
+      context
+    );
+
+    storedToken.revokedAt = new Date();
+    storedToken.replacedByToken = newRecord._id;
+    await storedToken.save();
+
+    return {
+      user,
+      tokens: { accessToken, refreshToken: newRefreshToken },
+    };
+  }
+
+  /**
+   * Revokes a refresh token by its raw value.
+   */
+  public async revokeRefreshToken(refreshToken: string): Promise<void> {
+    const tokenHash = this.hashRefreshToken(refreshToken);
+    await RefreshToken.updateOne(
+      { tokenHash, revokedAt: { $exists: false } },
+      { revokedAt: new Date() }
+    );
   }
 }
 
