@@ -39,6 +39,7 @@ export class AuthService {
       _id: user._id.toString(),
       email: user.email,
       username: user.username,
+      role: user.role as any, // Role from model matches Role type
     };
 
     return jwt.sign(payload, env.JWT_SECRET, {

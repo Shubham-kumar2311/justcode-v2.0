@@ -52,6 +52,7 @@ export async function authMiddleware(
       _id: user._id.toString(),
       email: user.email,
       username: user.username,
+      role: user.role as any,
     };
     next();
   } catch {
