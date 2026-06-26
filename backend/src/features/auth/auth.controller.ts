@@ -7,25 +7,12 @@ import { setAuthCookies, getTokenIssueContext } from './auth.cookies';
 import { REFRESH_TOKEN_COOKIE } from './auth.constants';
 
 export class AuthController {
-  private setCookie(res: Response, token: string) {
-    // Determine if we're in production (HTTPS)
-    // For Vercel/Railway, proxy might set X-Forwarded-Proto
-    const isProduction = env.NODE_ENV === 'production';
-    
-    res.cookie('uid', token, {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: isProduction ? 'none' : 'lax', // 'none' needed for cross-site cookies in prod if frontend/backend domains differ
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-    });
-  }
-
   public signup = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { user, token } = await authService.signup(req.body);
-      
-      this.setCookie(res, token);
-      
+      const { user, tokens } = await authService.signup(req.body, getTokenIssueContext(req));
+
+      setAuthCookies(res, tokens);
+
       res.status(201).json({
         success: true,
         user: {
@@ -41,9 +28,9 @@ export class AuthController {
 
   public login = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { user, token } = await authService.login(req.body);
-      
-      this.setCookie(res, token);
+      const { user, tokens } = await authService.login(req.body, getTokenIssueContext(req));
+
+      setAuthCookies(res, tokens);
 
       res.status(200).json({
         success: true,
@@ -74,7 +61,6 @@ export class AuthController {
 
   public getMe = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      // If requireAuth middleware passed, req.user is guaranteed
       res.status(200).json({
         success: true,
         user: req.user,
@@ -117,14 +103,14 @@ export class AuthController {
         res.redirect(`${env.FRONTEND_URL}/login?error=OAuthFailed`);
         return;
       }
-      
-      // Generate token
-      const token = authService.generateAccessToken(req.user as unknown as IUser);
-      
-      // Set cookie
-      this.setCookie(res, token);
-      
-      // Redirect to frontend
+
+      const tokens = await authService.generateTokenPair(
+        req.user as unknown as IUser,
+        getTokenIssueContext(req)
+      );
+
+      setAuthCookies(res, tokens);
+
       res.redirect(env.FRONTEND_URL);
     } catch (error) {
       next(error);

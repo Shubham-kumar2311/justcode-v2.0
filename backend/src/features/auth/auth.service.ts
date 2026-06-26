@@ -82,7 +82,10 @@ export class AuthService {
   /**
    * Signs up a new user.
    */
-  public async signup(data: SignupInput): Promise<{ user: IUser; token: string }> {
+  public async signup(
+    data: SignupInput,
+    context: TokenIssueContext = {}
+  ): Promise<{ user: IUser; tokens: TokenPair }> {
     const { username, email, password } = data;
 
     const existingEmail = await User.findOne({ email });
@@ -105,14 +108,17 @@ export class AuthService {
 
     await user.save();
 
-    const token = this.generateAccessToken(user);
-    return { user, token };
+    const tokens = await this.generateTokenPair(user, context);
+    return { user, tokens };
   }
 
   /**
    * Authenticates a user with dual-hash migration support.
    */
-  public async login(data: LoginInput): Promise<{ user: IUser; token: string }> {
+  public async login(
+    data: LoginInput,
+    context: TokenIssueContext = {}
+  ): Promise<{ user: IUser; tokens: TokenPair }> {
     const { email, password } = data;
     const user = await User.findOne({ email });
 
@@ -144,13 +150,9 @@ export class AuthService {
       throw new UnauthorizedError('Invalid email or password');
     }
 
-    const token = this.generateAccessToken(user);
-    return { user, token };
+    const tokens = await this.generateTokenPair(user, context);
+    return { user, tokens };
   }
-
-  /**
-   * Validates a refresh token, rotates it, and returns a new token pair.
-   */
   public async refreshTokens(
     refreshToken: string,
     context: TokenIssueContext = {}
