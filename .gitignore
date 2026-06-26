@@ -99,7 +99,11 @@ dist
 # https://nextjs.org/blog/next-9-1#public-directory-support
 # public
 
-# implementation and task
+# Project planning, docs, and seed data (local only)
+docs/
+requirement.md
+problems.json
+testcases.json
 implementation_plan.md
 task.md
 walkthrough.md
