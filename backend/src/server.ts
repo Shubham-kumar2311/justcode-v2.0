@@ -9,6 +9,9 @@ import { logger } from './utils/logger';
 import { errorHandler } from './middleware/errorHandler.middleware';
 import { authMiddleware } from './middleware/auth.middleware';
 
+import { globalLimiter } from './middleware/rateLimiter.middleware';
+import { requestLogger } from './middleware/requestLogger.middleware';
+
 // Routes
 import { authRoutes } from './features/auth/auth.routes';
 import { userRoutes } from './features/users/user.routes';
@@ -16,13 +19,13 @@ import { problemRoutes } from './features/problems/problem.routes';
 import { submissionRoutes } from './features/submissions/submission.routes';
 import { executionRoutes } from './features/execution/execution.routes';
 import { aiRoutes } from './features/ai/ai.routes';
-import { contestRoutes } from './features/contests/contest.routes';
-import { leaderboardRoutes } from './features/leaderboard/leaderboard.routes';
 
 const app = express();
 
 // Middleware
 app.use(helmet());
+app.use(globalLimiter);
+app.use(requestLogger);
 app.use(cors(corsOptions));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -42,8 +45,6 @@ app.use('/api/problems', problemRoutes);
 app.use('/api/submissions', submissionRoutes);
 app.use('/api/execution', executionRoutes);
 app.use('/api/ai', aiRoutes);
-app.use('/api/contests', contestRoutes);
-app.use('/api/leaderboard', leaderboardRoutes);
 
 // Global Error Handler
 app.use(errorHandler);

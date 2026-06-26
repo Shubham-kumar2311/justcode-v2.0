@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import { authController } from './auth.controller';
 import { validate } from '../../middleware/validate.middleware';
 import { requireAuth } from '../../middleware/requireAuth.middleware';
@@ -7,17 +7,19 @@ import { env } from '../../config/env';
 
 import passport from 'passport';
 
+import { authLimiter } from '../../middleware/rateLimiter.middleware';
+
 const router = Router();
 
-router.post('/signup', validate(signupSchema), authController.signup);
-router.post('/login', validate(loginSchema), authController.login);
+router.post('/signup', authLimiter, validate(signupSchema), authController.signup);
+router.post('/login', authLimiter, validate(loginSchema), authController.login);
 router.post('/refresh', authController.refresh);
 router.post('/logout', authController.logout);
 router.get('/me', requireAuth, authController.getMe);
 
 // Middleware to check if OAuth is configured
 const checkOAuthConfig = (provider: 'google' | 'github') => {
-  return (req: any, res: any, next: any) => {
+  return (req: Request, res: Response, next: NextFunction) => {
     if (provider === 'google' && env.GOOGLE_CLIENT_ID === 'placeholder') {
       return res.redirect(`${env.FRONTEND_URL}/login?error=OAuthNotConfigured`);
     }

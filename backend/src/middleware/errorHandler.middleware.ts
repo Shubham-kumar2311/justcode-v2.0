@@ -36,7 +36,7 @@ export function errorHandler(err: Error, _req: Request, res: Response, _next: Ne
   }
 
   // Unexpected errors
-  logger.error('Unhandled error:', err);
+  logger.error(err);
   res.status(500).json({
     success: false,
     message: 'Internal server error',
