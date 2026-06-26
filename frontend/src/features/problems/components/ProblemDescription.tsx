@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useMemo } from 'react';
+import DOMPurify from 'dompurify';
 
 interface Problem {
   title: string;
@@ -13,6 +14,11 @@ interface Props {
 }
 
 export const ProblemDescription: React.FC<Props> = ({ problem }) => {
+  const sanitizedDescription = useMemo(
+    () => DOMPurify.sanitize(problem.description, { USE_PROFILES: { html: true } }),
+    [problem.description]
+  );
+
   const getDifficultyColor = (diff: string) => {
     switch (diff) {
       case 'Easy': return 'var(--success)';
@@ -38,7 +44,10 @@ export const ProblemDescription: React.FC<Props> = ({ problem }) => {
         {problem.difficulty}
       </div>
 
-      <div style={{ lineHeight: 1.6, color: 'var(--text-primary)', marginBottom: '2rem', whiteSpace: 'pre-wrap' }} dangerouslySetInnerHTML={{ __html: problem.description }} />
+      <div
+        style={{ lineHeight: 1.6, color: 'var(--text-primary)', marginBottom: '2rem', whiteSpace: 'pre-wrap' }}
+        dangerouslySetInnerHTML={{ __html: sanitizedDescription }}
+      />
 
       <h3 style={{ fontSize: '1.125rem', marginBottom: '1rem' }}>Examples</h3>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '2rem' }}>

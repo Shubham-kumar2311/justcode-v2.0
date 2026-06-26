@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { env } from './config/env';
 import { connectToMongoDB } from './config/db';
@@ -21,6 +22,7 @@ import { leaderboardRoutes } from './features/leaderboard/leaderboard.routes';
 const app = express();
 
 // Middleware
+app.use(helmet());
 app.use(cors(corsOptions));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

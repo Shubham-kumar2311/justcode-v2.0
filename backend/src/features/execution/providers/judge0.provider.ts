@@ -1,15 +1,21 @@
 import https from 'https';
 import { ExecutionProvider, ExecutionRequest, ExecutionResult } from '../execution.types';
-import { env } from '../../../config/env';
+
+const JUDGE0_API_HOST = process.env.JUDGE0_API_HOST || 'judge0-ce.p.rapidapi.com';
 
 export class Judge0Provider implements ExecutionProvider {
   name = 'Judge0';
 
   public async isAvailable(): Promise<boolean> {
-    return !!env.JUDGE0_API_KEY;
+    return !!process.env.JUDGE0_API_KEY;
   }
 
   public async execute(request: ExecutionRequest): Promise<ExecutionResult> {
+    const apiKey = process.env.JUDGE0_API_KEY;
+    if (!apiKey) {
+      throw new Error('Judge0 API key is not configured');
+    }
+
     const data = JSON.stringify({
       source_code: Buffer.from(request.sourceCode).toString('base64'),
       language_id: request.languageId,
@@ -18,12 +24,12 @@ export class Judge0Provider implements ExecutionProvider {
 
     const options = {
       method: 'POST',
-      hostname: env.JUDGE0_API_HOST,
+      hostname: JUDGE0_API_HOST,
       port: null,
       path: '/submissions?base64_encoded=true&wait=true',
       headers: {
-        'x-rapidapi-key': env.JUDGE0_API_KEY,
-        'x-rapidapi-host': env.JUDGE0_API_HOST,
+        'x-rapidapi-key': apiKey,
+        'x-rapidapi-host': JUDGE0_API_HOST,
         'Content-Type': 'application/json',
         'Content-Length': Buffer.byteLength(data),
       },

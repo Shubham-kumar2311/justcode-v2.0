@@ -9,8 +9,6 @@ interface EnvConfig {
   MONGODB_URL: string;
   JWT_SECRET: string;
   JWT_EXPIRES_IN: string;
-  JUDGE0_API_KEY: string;
-  JUDGE0_API_HOST: string;
   AI_API_KEY: string;
   AI_API_HOST: string;
   FRONTEND_URL: string;
@@ -38,8 +36,6 @@ export const env: EnvConfig = {
   MONGODB_URL: getEnvVar('MONGODB_URL'),
   JWT_SECRET: getEnvVar('JWT_SECRET'),
   JWT_EXPIRES_IN: getEnvVar('JWT_EXPIRES_IN', '7d'),
-  JUDGE0_API_KEY: getEnvVar('JUDGE0_API_KEY'),
-  JUDGE0_API_HOST: getEnvVar('JUDGE0_API_HOST', 'judge0-ce.p.rapidapi.com'),
   AI_API_KEY: getEnvVar('AI_API_KEY'),
   AI_API_HOST: getEnvVar('AI_API_HOST', 'chatgpt-42.p.rapidapi.com'),
   FRONTEND_URL: getEnvVar('FRONTEND_URL', 'http://localhost:5173'),
