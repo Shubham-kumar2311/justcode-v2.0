@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { authService } from './auth.service';
+import { IUser } from '../users/user.model';
 import { env } from '../../config/env';
 
 export class AuthController {
@@ -88,7 +89,7 @@ export class AuthController {
       }
       
       // Generate token
-      const token = authService.generateToken(req.user as any); // Cast as any because req.user from passport might not match exactly, but we just need its properties for our payload
+      const token = authService.generateAccessToken(req.user as unknown as IUser);
       
       // Set cookie
       this.setCookie(res, token);

@@ -2,25 +2,74 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
 import { User, IUser } from '../users/user.model';
+import { RefreshToken } from './refresh-token.model';
 import { env } from '../../config/env';
 import { JwtUserPayload } from '../../shared/types/express';
 import { ConflictError, UnauthorizedError } from '../../shared/errors';
 import { SignupInput, LoginInput } from './auth.validation';
+import { REFRESH_TOKEN_TTL_DAYS } from './auth.constants';
 
 const BCRYPT_SALT_ROUNDS = 12;
 
+export interface TokenPair {
+  accessToken: string;
+  refreshToken: string;
+}
+
+export interface TokenIssueContext {
+  userAgent?: string;
+  ip?: string;
+}
+
 export class AuthService {
   /**
-   * Generates a JWT token for a user.
+   * Issues a short-lived access JWT and a persisted refresh token.
    */
-  public generateToken(user: IUser): string {
+  public async generateTokenPair(user: IUser, context: TokenIssueContext = {}): Promise<TokenPair> {
+    const accessToken = this.generateAccessToken(user);
+    const refreshToken = await this.createRefreshToken(user._id, context);
+    return { accessToken, refreshToken };
+  }
+
+  /**
+   * Generates a short-lived access JWT (default 15 minutes).
+   */
+  public generateAccessToken(user: IUser): string {
     const payload: JwtUserPayload = {
       _id: user._id.toString(),
       email: user.email,
       username: user.username,
     };
 
-    return jwt.sign(payload, env.JWT_SECRET, { expiresIn: env.JWT_EXPIRES_IN as any });
+    return jwt.sign(payload, env.JWT_SECRET, {
+      expiresIn: env.JWT_ACCESS_EXPIRES_IN as jwt.SignOptions['expiresIn'],
+    });
+  }
+
+  /**
+   * Creates an opaque refresh token and stores its hash in the database.
+   */
+  public async createRefreshToken(
+    userId: IUser['_id'],
+    context: TokenIssueContext = {}
+  ): Promise<string> {
+    const refreshToken = crypto.randomBytes(32).toString('hex');
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + REFRESH_TOKEN_TTL_DAYS);
+
+    await RefreshToken.create({
+      userId,
+      tokenHash: this.hashRefreshToken(refreshToken),
+      expiresAt,
+      userAgent: context.userAgent,
+      ip: context.ip,
+    });
+
+    return refreshToken;
+  }
+
+  public hashRefreshToken(token: string): string {
+    return crypto.createHash('sha256').update(token).digest('hex');
   }
 
   /**
@@ -36,7 +85,6 @@ export class AuthService {
   public async signup(data: SignupInput): Promise<{ user: IUser; token: string }> {
     const { username, email, password } = data;
 
-    // Check for existing users
     const existingEmail = await User.findOne({ email });
     if (existingEmail) {
       throw new ConflictError('Email is already registered');
@@ -47,10 +95,8 @@ export class AuthService {
       throw new ConflictError('Username is already taken');
     }
 
-    // Hash password with bcrypt
     const hashedPassword = await this.hashPassword(password);
 
-    // Create user (leaving salt undefined as it's only for legacy auth)
     const user = new User({
       username,
       email,
@@ -59,7 +105,7 @@ export class AuthService {
 
     await user.save();
 
-    const token = this.generateToken(user);
+    const token = this.generateAccessToken(user);
     return { user, token };
   }
 
@@ -75,26 +121,21 @@ export class AuthService {
     }
 
     let isValid = false;
-
-    // 1. Attempt bcrypt verification first
-    // Bcrypt hashes start with $2a$, $2b$, etc.
     const isBcryptHash = user.password.startsWith('$2');
 
     if (isBcryptHash) {
       isValid = await bcrypt.compare(password, user.password);
     } else if (user.salt) {
-      // 2. Fallback to legacy HMAC-SHA256 verification
       const legacyHash = crypto
         .createHmac('sha256', user.salt)
         .update(password)
         .digest('hex');
-      
+
       isValid = legacyHash === user.password;
 
-      // 3. Migrate hash to bcrypt if legacy verification succeeded
       if (isValid) {
         user.password = await this.hashPassword(password);
-        user.salt = undefined; // Remove legacy salt
+        user.salt = undefined;
         await user.save();
       }
     }
@@ -103,7 +144,7 @@ export class AuthService {
       throw new UnauthorizedError('Invalid email or password');
     }
 
-    const token = this.generateToken(user);
+    const token = this.generateAccessToken(user);
     return { user, token };
   }
 }

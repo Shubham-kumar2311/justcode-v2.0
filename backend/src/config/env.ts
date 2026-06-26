@@ -8,7 +8,8 @@ interface EnvConfig {
   NODE_ENV: string;
   MONGODB_URL: string;
   JWT_SECRET: string;
-  JWT_EXPIRES_IN: string;
+  JWT_ACCESS_EXPIRES_IN: string;
+  JWT_REFRESH_EXPIRES_IN: string;
   AI_API_KEY: string;
   AI_API_HOST: string;
   FRONTEND_URL: string;
@@ -35,7 +36,8 @@ export const env: EnvConfig = {
   NODE_ENV: getEnvVar('NODE_ENV', 'development'),
   MONGODB_URL: getEnvVar('MONGODB_URL'),
   JWT_SECRET: getEnvVar('JWT_SECRET'),
-  JWT_EXPIRES_IN: getEnvVar('JWT_EXPIRES_IN', '7d'),
+  JWT_ACCESS_EXPIRES_IN: getEnvVar('JWT_ACCESS_EXPIRES_IN', process.env.JWT_EXPIRES_IN || '15m'),
+  JWT_REFRESH_EXPIRES_IN: getEnvVar('JWT_REFRESH_EXPIRES_IN', '7d'),
   AI_API_KEY: getEnvVar('AI_API_KEY'),
   AI_API_HOST: getEnvVar('AI_API_HOST', 'chatgpt-42.p.rapidapi.com'),
   FRONTEND_URL: getEnvVar('FRONTEND_URL', 'http://localhost:5173'),
