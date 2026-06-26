@@ -21,6 +21,7 @@ interface EnvConfig {
   GITHUB_CLIENT_ID: string;
   GITHUB_CLIENT_SECRET: string;
   GITHUB_CALLBACK_URL: string;
+  REDIS_URL: string;
 }
 
 function getEnvVar(key: string, fallback?: string): string {
@@ -49,4 +50,5 @@ export const env: EnvConfig = {
   GITHUB_CLIENT_ID: getEnvVar('GITHUB_CLIENT_ID', 'placeholder'),
   GITHUB_CLIENT_SECRET: getEnvVar('GITHUB_CLIENT_SECRET', 'placeholder'),
   GITHUB_CALLBACK_URL: getEnvVar('GITHUB_CALLBACK_URL', 'http://localhost:8001/api/auth/github/callback'),
+  REDIS_URL: getEnvVar('REDIS_URL', 'redis://localhost:6379'),
 };

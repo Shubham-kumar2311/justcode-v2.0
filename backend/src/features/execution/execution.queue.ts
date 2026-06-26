@@ -16,4 +16,6 @@ export class InMemoryExecutionQueue implements ExecutionQueue {
   }
 }
 
-export const executionQueue = new InMemoryExecutionQueue();
+import { BullMQExecutionQueue } from './execution.bullmq';
+
+export const executionQueue = new BullMQExecutionQueue();

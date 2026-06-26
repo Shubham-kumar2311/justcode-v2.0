@@ -4,11 +4,19 @@ import { NotFoundError, ConflictError } from '../../shared/errors';
 import { authService } from '../auth/auth.service';
 import { UpdateProfileInput } from './user.validation';
 
+import { Cache } from '../../utils/cache';
+
 export class UserService {
   /**
    * Fetches the user profile along with their calculated statistics and submissions.
    */
   public async getProfile(userId: string) {
+    const cacheKey = `user:profile:${userId}`;
+    const cachedData = await Cache.get<any>(cacheKey);
+    if (cachedData) {
+      return cachedData;
+    }
+
     const user = await User.findById(userId)
       .populate({
         path: 'solvedProblems.submissions',
@@ -66,12 +74,15 @@ export class UserService {
     // Omit sensitive data
     const { password, salt, ...safeUser } = user;
 
-    return {
+    const result = {
       user: safeUser,
       stats,
       totalProblems,
       submissions: submissions.sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()),
     };
+
+    await Cache.set(cacheKey, result, 120); // Cache for 2 minutes
+    return result;
   }
 
   /**
@@ -104,6 +115,9 @@ export class UserService {
 
     Object.assign(user, updates);
     await user.save();
+    
+    // Invalidate cache
+    await Cache.del(`user:profile:${userId}`);
 
     return user;
   }

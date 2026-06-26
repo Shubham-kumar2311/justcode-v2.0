@@ -101,13 +101,13 @@ Features that are started but incomplete:
 
 | Feature | What Exists | What's Missing |
 |---------|-------------|----------------|
-| **Problem model** | Basic schema with `id`, `title`, `slug`, `difficulty`, `description`, `examples`, `run_test`, `constraints`, `input_form` | Missing: `frontend_id`, `topics[]`, `companies[]`, `hints[]`, `code_snippets{}`, `solution`, `follow_ups[]`, `acceptance_rate`, `total_submissions`, `is_premium`, `status` |
+| **Problem model** | Enriched schema with all requested fields | Fully updated via MVP |
 | **Submission model** | `userId`, `problemId`, `code`, `language`, `testCaseResults[]`, `status` (Solved/Attempted) | Missing: `verdict` (detailed status enum), `runtime`, `memory`, `score`, `compilationOutput`, `executionLogs[]`, `totalTestcases`, `passedTestcases` |
-| **Code execution** | Judge0 via RapidAPI works (synchronous) | Missing: Docker-based self-hosted judge, async queue, real-time result delivery |
+| **Code execution** | Judge0 via RapidAPI works; queue backed by BullMQ | Missing: Docker-based self-hosted judge, async execution pipeline |
 | **AI features** | Hint, review, complexity — all work via RapidAPI | Missing: OpenRouter provider, AI debugger, AI interview mode |
-| **Search** | Basic regex search on title + description | Missing: full-text search, autocomplete, topic/company filters, relevance ranking, Redis caching |
-| **Problem data** | `problems.json` has rich data (15 language code snippets, hints, solutions, topics) | Data not migrated to MongoDB; DB model lacks these fields |
-| **Testcase storage** | Hidden tests in `problem.run_test` field | Missing: separate Testcase collection, sample vs hidden distinction, ordering, explanations |
+| **Search** | MongoDB text index on title + description | Missing: autocomplete, relevance ranking |
+| **Problem data** | MongoDB seeded via `npm run seed` |  |
+| **Testcase storage** | Testcase collection created with sample vs hidden distinction |  |
 | **Docker execution** | `DockerProvider` class exists with interface | Stub implementation — returns `isAvailable: false`, `execute` throws "not implemented" |
 | **OpenAI provider** | `OpenAIProvider` class exists with interface | Stub implementation — throws "not implemented" |
 | **Contest system** | Route file exists, returns "coming soon" | No model, service, controller, or frontend |
@@ -120,8 +120,6 @@ Features that are started but incomplete:
 Features with zero implementation:
 
 ### Infrastructure
-- Redis integration
-- BullMQ job queues
 - Socket.IO / WebSocket
 - Docker sandbox manager
 - Judge worker process
@@ -130,12 +128,7 @@ Features with zero implementation:
 - CI/CD pipeline (GitHub Actions)
 
 ### Security
-- Refresh token rotation
-- ~~RBAC permission system~~ ✅
-- ~~Rate limiting~~ ✅ (In-memory, Redis pending)
 - CSRF protection (beyond SameSite cookie)
-- ~~Security headers (Helmet)~~ ✅
-- ~~Input sanitization (XSS in ProblemDescription)~~ ✅
 - API versioning
 
 ### Core Features
@@ -207,12 +200,12 @@ Features with zero implementation:
 | TD-1 | **Secrets committed to Git** | [.env](file:///e:/JUSTCODE/.env) | 🟢 Resolved | `.env` gitignored; `.env.example` added; `.env` not in Git history. **Action required**: rotate MongoDB Atlas password and OAuth credentials in provider consoles if previously exposed elsewhere. |
 | TD-2 | **Weak JWT secret** | `.env` | 🟢 Resolved | Local `.env` updated with 64+ char dev secret; production must use cryptographically random value per `.env.example` |
 | TD-3 | **XSS via dangerouslySetInnerHTML** | [ProblemDescription.tsx](file:///e:/JUSTCODE/frontend/src/features/problems/components/ProblemDescription.tsx#L41) | 🟢 Resolved | DOMPurify sanitizes description HTML before render |
-| TD-4 | **No refresh tokens** | Auth system | 🟡 High | Access tokens are long-lived (7d). Implement refresh token rotation |
-| TD-5 | **Console-based logger** | [logger.ts](file:///e:/JUSTCODE/backend/src/utils/logger.ts) | 🟡 Medium | Replace with Winston/Pino for structured logging, log levels, transports |
+| TD-4 | **No refresh tokens** | Auth system | 🟢 Resolved | Refresh token rotation implemented |
+| TD-5 | **Console-based logger** | [logger.ts](file:///e:/JUSTCODE/backend/src/utils/logger.ts) | 🟢 Resolved | Winston implemented |
 | TD-6 | **Duplicated `authMiddleware` application** | [problem.routes.ts](file:///e:/JUSTCODE/backend/src/features/problems/problem.routes.ts#L11-L12) applies `authMiddleware` per route, but `server.ts` already applies it globally | 🟢 Low | Remove redundant per-route `authMiddleware` calls in problem and execution routes |
 | TD-7 | **`mongoose.model('Submission')` direct call** | [problem.service.ts](file:///e:/JUSTCODE/backend/src/features/problems/problem.service.ts#L69) | 🟢 Low | Import `Submission` model directly instead of `mongoose.model()` |
-| TD-8 | **Legacy root package.json** | [package.json](file:///e:/JUSTCODE/package.json) | 🟡 Medium | References old `app.js` entry point that doesn't exist. Remove entirely. |
-| TD-9 | **Legacy vercel.json** | [vercel.json](file:///e:/JUSTCODE/vercel.json) | 🟡 Medium | References old `app.js`. Remove or update for new architecture. |
+| TD-8 | **Legacy root package.json** | [package.json](file:///e:/JUSTCODE/package.json) | 🟢 Resolved | Cleaned up |
+| TD-9 | **Legacy vercel.json** | [vercel.json](file:///e:/JUSTCODE/vercel.json) | 🟢 Resolved | Cleaned up |
 | TD-10 | **`any` type casts in controllers** | Multiple controller files, e.g., `req.query as any` | 🟢 Low | Use proper Zod-inferred types |
 | TD-11 | **Unbounded `solvedProblems[]` array in User model** | [user.model.ts](file:///e:/JUSTCODE/backend/src/features/users/user.model.ts#L48-L61) | 🟡 Medium | Power users with 1000+ submissions will degrade performance. Consider separate UserStats collection. |
 | TD-12 | **No `HttpStatus` enum usage** | [http-status.ts](file:///e:/JUSTCODE/backend/src/shared/constants/http-status.ts) is defined but unused | 🟢 Low | Replace hardcoded status numbers (200, 201, 400) with enum values |
@@ -227,7 +220,7 @@ Features with zero implementation:
 | ID | Bug | Location | Impact | Notes |
 |----|-----|----------|--------|-------|
 | BUG-1 | **`.env` is committed to Git with real credentials** | [.env](file:///e:/JUSTCODE/.env) | 🟢 Resolved | `.env` is gitignored and absent from Git history. Rotate Atlas/OAuth credentials manually if they were exposed in other copies or forks. |
-| BUG-2 | **`run_test` field mismatch with `problems.json`** | Problem model expects `run_test[].input: string[]` and `run_test[].output: string`, but `problems.json` data structure uses different format (nested objects with named fields) | 🟡 Medium | Seed script must transform data format |
+| BUG-2 | **`run_test` field mismatch with `problems.json`** | Problem model expects `run_test[].input: string[]` and `run_test[].output: string`, but `problems.json` data structure uses different format (nested objects with named fields) | 🟢 Resolved | Seed script transforms data format |
 | BUG-3 | **Auth middleware applied twice on problem routes** | `server.ts` applies `authMiddleware` globally (line 34), and [problem.routes.ts](file:///e:/JUSTCODE/backend/src/features/problems/problem.routes.ts#L11-L12) applies it again per route | 🟢 Low | Double parsing of JWT cookie. Functional but wasteful. |
 | BUG-4 | **`useEffect` dependency warning in ProblemDetailPage** | [ProblemDetailPage.tsx](file:///e:/JUSTCODE/frontend/src/features/problems/pages/ProblemDetailPage.tsx#L31-L42): `code` in dependency array causes unnecessary re-renders when typing | 🟡 Medium | Should use `useRef` for initial code check or remove `code` from deps |
 | BUG-5 | **OAuth callback routes use relative redirect on failure** | [auth.routes.ts](file:///e:/JUSTCODE/backend/src/features/auth/auth.routes.ts#L32): `failureRedirect: '/login?error=OAuthFailed'` is a server-side path, but the frontend is a separate SPA | 🟢 Low | Should redirect to `${env.FRONTEND_URL}/login?error=OAuthFailed` |
@@ -241,19 +234,20 @@ JUSTCODE/
 ├── backend/                          # Express + TypeScript API server
 │   └── src/
 │       ├── server.ts                 # Entry: Express app + middleware + route mounts
-│       ├── config/                   # DB, env, CORS, Passport OAuth
+│       ├── config/                   # DB, env, CORS, Passport OAuth, Redis, BullMQ
 │       ├── middleware/               # auth, requireAuth, errorHandler, validate
 │       ├── shared/                   # errors, constants, types, validators
-│       ├── utils/                    # logger (console wrapper)
+│       ├── utils/                    # logger (Winston), cache (Redis)
+│       ├── queues/                   # BullMQ queues (submission, notification)
 │       └── features/
 │           ├── auth/                 # JWT + bcrypt + OAuth (routes/controller/service/validation)
 │           ├── users/                # Profile CRUD (model/routes/controller/service/validation)
-│           ├── problems/             # List + detail (model/routes/controller/service/validation)
+│           ├── problems/             # Admin CRUD + caching (model/routes/controller/service/validation)
 │           ├── submissions/          # Submit + history (model/routes/controller/service/validation)
-│           ├── execution/            # Code runner (providers/judge0, docker stub, queue, service)
+│           ├── execution/            # Code runner (providers, BullMQ queue, service)
 │           ├── ai/                   # Hint/review/complexity (providers/rapidapi, openai stub)
-│           ├── contests/             # Placeholder (single route returning "coming soon")
-│           └── leaderboard/          # Placeholder (single route returning "coming soon")
+│           ├── contests/             # Placeholder
+│           └── leaderboard/          # Placeholder
 │
 ├── frontend/                         # React 19 + Vite + TypeScript SPA
 │   └── src/
@@ -271,11 +265,9 @@ JUSTCODE/
 │           ├── problems/components/  # CodeEditor, Terminal, ProblemDescription, Stopwatch
 │           └── users/pages/          # ProfilePage
 │
-├── problems.json                     # 2 sample problems with rich metadata
-├── testcases.json                    # Hidden testcases for problem 1
+├── problems.json                     # Generated for seed script
+├── testcases.json                    # Generated for seed script
 ├── .env.example                      # Environment template (safe to commit)
-├── package.json                      # ⚠️ Legacy root (references nonexistent app.js)
-└── vercel.json                       # ⚠️ Legacy (references nonexistent app.js)
 ```
 
 ### Request Flow
@@ -301,16 +293,16 @@ Browser → Vite Dev Proxy (/api) → Express Server
 5. GET  /api/auth/google → Passport → OAuth flow → find-or-create User → JWT → redirect to frontend
 ```
 
-### Execution Flow (Current — Judge0)
+### Execution Flow (Current — Judge0 with BullMQ)
 
 ```
 1. POST /api/execution/run (or /api/submissions/submit)
 2. ExecutionService.runCode(code, language, problemId)
-3. Fetch problem from DB (includes run_test hidden testcases)
+3. Fetch testcases from Testcase collection
 4. For each testcase, create ExecutionJob
-5. InMemoryExecutionQueue.enqueue() → directly calls Judge0Provider.execute()
-6. Judge0Provider: POST to judge0-ce.p.rapidapi.com with base64-encoded source + stdin
-7. Wait for response (synchronous, blocking)
+5. BullMQExecutionQueue.enqueue() → adds to BullMQ, waits for worker
+6. Worker picks up job, calls Judge0Provider.execute()
+7. Wait for response (synchronous, blocking via waitUntilFinished)
 8. Parse result, compare stdout with expected output
 9. Return all testCaseResults + submissionStatus to client
 10. (If submit) Save Submission to DB, update User.solvedProblems
@@ -320,10 +312,10 @@ Browser → Vite Dev Proxy (/api) → Express Server
 
 ## Next Recommended Task
 
-> **Priority 1: Refresh token authentication**
+> **Priority 1: Self-Hosted Docker Judge**
 >
-> **Specific task**: Items #8–15 in [01-implementation-order.md](./01-implementation-order.md) — Phase 1.2 Refresh Token Authentication
+> **Specific task**: Phase 3 — Self-Hosted Docker Judge (Tasks 75-92)
 >
-> **Rationale**: Security fixes (Phase 1.1) are complete. Short-lived access tokens with refresh rotation are the next foundation requirement before RBAC and rate limiting.
+> **Rationale**: Phase 2 (Redis Integration and BullMQ) is complete. The next step is building the self-hosted Docker execution environment.
 >
-> **Estimated time**: 4–6 hours
+> **Estimated time**: 8–12 hours

@@ -19,6 +19,9 @@ import { problemRoutes } from './features/problems/problem.routes';
 import { submissionRoutes } from './features/submissions/submission.routes';
 import { executionRoutes } from './features/execution/execution.routes';
 import { aiRoutes } from './features/ai/ai.routes';
+import { requireAuth } from './middleware/requireAuth.middleware';
+import { requireRole } from './middleware/requireRole.middleware';
+import { bullBoardRouter } from './queues';
 
 const app = express();
 
@@ -29,6 +32,9 @@ app.use(requestLogger);
 app.use(cors(corsOptions));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// Admin BullMQ Dashboard
+app.use('/api/admin/queues', requireAuth, requireRole('admin'), bullBoardRouter);
 app.use(cookieParser());
 
 // Initialize Passport
@@ -64,3 +70,28 @@ async function bootstrap() {
 }
 
 bootstrap();
+
+// Graceful shutdown
+const shutdown = async () => {
+  logger.info('Shutting down gracefully...');
+  try {
+    const { redisClient } = await import('./config/redis');
+    await redisClient.quit();
+    logger.info('Redis connection closed.');
+    
+    // Also disconnect mongoose if it is connected
+    const mongoose = await import('mongoose');
+    if (mongoose.connection.readyState === 1) {
+      await mongoose.disconnect();
+      logger.info('MongoDB connection closed.');
+    }
+    
+    process.exit(0);
+  } catch (error) {
+    logger.error('Error during shutdown:', error);
+    process.exit(1);
+  }
+};
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

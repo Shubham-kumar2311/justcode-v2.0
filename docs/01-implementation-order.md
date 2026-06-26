@@ -81,25 +81,25 @@
 
 ### 2.1 Redis Integration
 
-- [ ] `[MVP]` 35. Install `ioredis` package in backend
-- [ ] `[MVP]` 36. Create `backend/src/config/redis.ts` — Redis client singleton with connection config from env vars
-- [ ] `[MVP]` 37. Add `REDIS_URL` to env config (`backend/src/config/env.ts`)
-- [ ] `[MVP]` 38. Create `backend/src/utils/cache.ts` — cache utility with `get(key)`, `set(key, value, ttl)`, `del(key)`, `flush(pattern)` methods
-- [ ] `[MVP]` 39. Add graceful shutdown for Redis connection in `server.ts`
+- [x] `[MVP]` 35. Install `ioredis` package in backend
+- [x] `[MVP]` 36. Create `backend/src/config/redis.ts` — Redis client singleton with connection config from env vars
+- [x] `[MVP]` 37. Add `REDIS_URL` to env config (`backend/src/config/env.ts`)
+- [x] `[MVP]` 38. Create `backend/src/utils/cache.ts` — cache utility with `get(key)`, `set(key, value, ttl)`, `del(key)`, `flush(pattern)` methods
+- [x] `[MVP]` 39. Add graceful shutdown for Redis connection in `server.ts`
 
 ### 2.2 BullMQ Setup
 
-- [ ] `[MVP]` 40. Install `bullmq` package in backend
-- [ ] `[MVP]` 41. Create `backend/src/config/queue.ts` — BullMQ connection config using Redis client
-- [ ] `[MVP]` 42. Create `backend/src/features/execution/execution.bullmq.ts` — `BullMQExecutionQueue` class implementing `ExecutionQueue` interface (replaces `InMemoryExecutionQueue`)
-- [ ] `[MVP]` 43. Create submission queue: `backend/src/queues/submission.queue.ts`
-- [ ] `[MVP]` 44. Create notification queue: `backend/src/queues/notification.queue.ts` (stub for now)
-- [ ] `[MVP]` 45. Update `execution.service.ts` to use BullMQ queue instead of in-memory queue
-- [ ] `[MVP]` 46. Add BullMQ dashboard route (Bull Board) at `/admin/queues` behind admin auth
+- [x] `[MVP]` 40. Install `bullmq` package in backend
+- [x] `[MVP]` 41. Create `backend/src/config/queue.ts` — BullMQ connection config using Redis client
+- [x] `[MVP]` 42. Create `backend/src/features/execution/execution.bullmq.ts` — `BullMQExecutionQueue` class implementing `ExecutionQueue` interface (replaces `InMemoryExecutionQueue`)
+- [x] `[MVP]` 43. Create submission queue: `backend/src/queues/submission.queue.ts`
+- [x] `[MVP]` 44. Create notification queue: `backend/src/queues/notification.queue.ts` (stub for now)
+- [x] `[MVP]` 45. Update `execution.service.ts` to use BullMQ queue instead of in-memory queue
+- [x] `[MVP]` 46. Add BullMQ dashboard route (Bull Board) at `/admin/queues` behind admin auth
 
 ### 2.3 Problem Model Enrichment
 
-- [ ] `[MVP]` 47. Update `Problem` model (`backend/src/features/problems/problem.model.ts`) — add fields:
+- [x] `[MVP]` 47. Update `Problem` model (`backend/src/features/problems/problem.model.ts`) — add fields:
   - `frontend_id: number` (unique, user-facing problem number)
   - `topics: string[]` (e.g., ["Array", "Hash Table"])
   - `companies: string[]` (e.g., ["Google", "Amazon"])
@@ -112,17 +112,17 @@
   - `total_accepted: number`
   - `is_premium: boolean`
   - `status: 'published' | 'draft' | 'archived'`
-- [ ] `[MVP]` 48. Update `IProblem` interface to match new fields
-- [ ] `[MVP]` 49. Update problem validation schemas for new fields
-- [ ] `[MVP]` 50. Create MongoDB text index on Problem: `{ title: 'text', description: 'text' }`
-- [ ] `[MVP]` 51. Create compound index: `{ frontend_id: 1 }` (unique)
-- [ ] `[MVP]` 52. Create index: `{ slug: 1 }` (unique — already exists)
-- [ ] `[MVP]` 53. Create index: `{ difficulty: 1, frontend_id: 1 }` (for filtered listing sorted by number)
-- [ ] `[MVP]` 54. Create index: `{ topics: 1 }` (for topic-based filtering)
+- [x] `[MVP]` 48. Update `IProblem` interface to match new fields
+- [x] `[MVP]` 49. Update problem validation schemas for new fields
+- [x] `[MVP]` 50. Create MongoDB text index on Problem: `{ title: 'text', description: 'text' }`
+- [x] `[MVP]` 51. Create compound index: `{ frontend_id: 1 }` (unique)
+- [x] `[MVP]` 52. Create index: `{ slug: 1 }` (unique — already exists)
+- [x] `[MVP]` 53. Create index: `{ difficulty: 1, frontend_id: 1 }` (for filtered listing sorted by number)
+- [x] `[MVP]` 54. Create index: `{ topics: 1 }` (for topic-based filtering)
 
 ### 2.4 Testcase Collection
 
-- [ ] `[MVP]` 55. Create `Testcase` model in `backend/src/features/problems/testcase.model.ts`:
+- [x] `[MVP]` 55. Create `Testcase` model in `backend/src/features/problems/testcase.model.ts`:
   - `problemId: ObjectId` (ref Problem)
   - `input: string`
   - `expected_output: string`
@@ -131,34 +131,34 @@
   - `order: number`
   - `is_active: boolean`
   - `createdAt, updatedAt`
-- [ ] `[MVP]` 56. Create index: `{ problemId: 1, order: 1 }`
-- [ ] `[MVP]` 57. Update `execution.service.ts` to fetch testcases from Testcase collection instead of `problem.run_test`
-- [ ] `[MVP]` 58. Update `problem.service.ts` `getProblemById()` to return sample testcases from Testcase collection
-- [ ] `[MVP]` 59. Keep `run_test` field in Problem model temporarily for backward compatibility, mark as deprecated
+- [x] `[MVP]` 56. Create index: `{ problemId: 1, order: 1 }`
+- [x] `[MVP]` 57. Update `execution.service.ts` to fetch testcases from Testcase collection instead of `problem.run_test`
+- [x] `[MVP]` 58. Update `problem.service.ts` `getProblemById()` to return sample testcases from Testcase collection
+- [x] `[MVP]` 59. Keep `run_test` field in Problem model temporarily for backward compatibility, mark as deprecated
 
 ### 2.5 Database Seeding
 
-- [ ] `[MVP]` 60. Create `backend/src/scripts/seed.ts` — reads `problems.json` and `testcases.json`, populates Problem and Testcase collections
-- [ ] `[MVP]` 61. Map `problems.json` fields to enriched Problem schema (title, description, difficulty, topics, hints, code_snippets, examples, constraints, solution)
-- [ ] `[MVP]` 62. Map `testcases.json` hidden tests to Testcase collection
-- [ ] `[MVP]` 63. Add `npm run seed` script to `backend/package.json`
+- [x] `[MVP]` 60. Create `backend/src/scripts/seed.ts` — reads `problems.json` and `testcases.json`, populates Problem and Testcase collections
+- [x] `[MVP]` 61. Map `problems.json` fields to enriched Problem schema (title, description, difficulty, topics, hints, code_snippets, examples, constraints, solution)
+- [x] `[MVP]` 62. Map `testcases.json` hidden tests to Testcase collection
+- [x] `[MVP]` 63. Add `npm run seed` script to `backend/package.json`
 
 ### 2.6 Redis Caching Layer
 
-- [ ] `[MVP]` 64. Cache problem list in Redis with key pattern `problems:page:{page}:limit:{limit}:difficulty:{diff}` — TTL 5 minutes
-- [ ] `[MVP]` 65. Cache individual problem detail with key `problem:{id}` — TTL 10 minutes
-- [ ] `[MVP]` 66. Invalidate problem cache on problem create/update/delete
-- [ ] `[MVP]` 67. Cache user profile stats with key `user:profile:{userId}` — TTL 2 minutes
+- [x] `[MVP]` 64. Cache problem list in Redis with key pattern `problems:page:{page}:limit:{limit}:difficulty:{diff}` — TTL 5 minutes
+- [x] `[MVP]` 65. Cache individual problem detail with key `problem:{id}` — TTL 10 minutes
+- [x] `[MVP]` 66. Invalidate problem cache on problem create/update/delete
+- [x] `[MVP]` 67. Cache user profile stats with key `user:profile:{userId}` — TTL 2 minutes
 
 ### 2.7 Problem CRUD APIs (Admin)
 
-- [ ] `[MVP]` 68. Create `POST /api/problems` — admin creates problem (guarded by `requirePermission('MANAGE_PROBLEMS')`)
-- [ ] `[MVP]` 69. Create `PUT /api/problems/:id` — admin updates problem
-- [ ] `[MVP]` 70. Create `DELETE /api/problems/:id` — admin soft-deletes problem (sets status to 'archived')
-- [ ] `[MVP]` 71. Create `POST /api/problems/:id/testcases` — admin adds testcase
-- [ ] `[MVP]` 72. Create `PUT /api/problems/:id/testcases/:testcaseId` — admin updates testcase
-- [ ] `[MVP]` 73. Create `DELETE /api/problems/:id/testcases/:testcaseId` — admin deletes testcase
-- [ ] `[MVP]` 74. Update problem list API to support topic and company filters
+- [x] `[MVP]` 68. Create `POST /api/problems` — admin creates problem (guarded by `requirePermission('MANAGE_PROBLEMS')`)
+- [x] `[MVP]` 69. Create `PUT /api/problems/:id` — admin updates problem
+- [x] `[MVP]` 70. Create `DELETE /api/problems/:id` — admin soft-deletes problem (sets status to 'archived')
+- [x] `[MVP]` 71. Create `POST /api/problems/:id/testcases` — admin adds testcase
+- [x] `[MVP]` 72. Create `PUT /api/problems/:id/testcases/:testcaseId` — admin updates testcase
+- [x] `[MVP]` 73. Create `DELETE /api/problems/:id/testcases/:testcaseId` — admin deletes testcase
+- [x] `[MVP]` 74. Update problem list API to support topic and company filters
 
 ---
 

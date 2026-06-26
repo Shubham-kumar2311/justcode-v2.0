@@ -5,10 +5,24 @@ import { problemListQuerySchema } from './problem.validation';
 import { objectIdParamSchema } from '../../shared/validators/objectId.validator';
 import { authMiddleware } from '../../middleware/auth.middleware';
 
+import { requireAuth } from '../../middleware/requireAuth.middleware';
+import { requirePermission } from '../../middleware/requirePermission.middleware';
+import { Permission } from '../../shared/constants/permissions';
+
 const router = Router();
 
 // Routes use authMiddleware (optional auth) to determine if user is logged in
 router.get('/', validate(problemListQuerySchema, 'query'), authMiddleware, problemController.getProblems);
 router.get('/:id', validate(objectIdParamSchema, 'params'), authMiddleware, problemController.getProblemById);
+
+// Admin Routes (Problem CRUD)
+router.post('/', requireAuth, requirePermission(Permission.MANAGE_PROBLEMS), problemController.createProblem);
+router.put('/:id', requireAuth, requirePermission(Permission.MANAGE_PROBLEMS), validate(objectIdParamSchema, 'params'), problemController.updateProblem);
+router.delete('/:id', requireAuth, requirePermission(Permission.MANAGE_PROBLEMS), validate(objectIdParamSchema, 'params'), problemController.deleteProblem);
+
+// Admin Routes (Testcase CRUD)
+router.post('/:id/testcases', requireAuth, requirePermission(Permission.MANAGE_PROBLEMS), validate(objectIdParamSchema, 'params'), problemController.createTestcase);
+router.put('/:id/testcases/:testcaseId', requireAuth, requirePermission(Permission.MANAGE_PROBLEMS), problemController.updateTestcase);
+router.delete('/:id/testcases/:testcaseId', requireAuth, requirePermission(Permission.MANAGE_PROBLEMS), problemController.deleteTestcase);
 
 export { router as problemRoutes };

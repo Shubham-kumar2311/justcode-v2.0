@@ -5,6 +5,7 @@ import { DockerProvider } from './providers/docker.provider';
 import { executionQueue } from './execution.queue';
 import { env } from '../../config/env';
 import { Problem } from '../problems/problem.model';
+import { Testcase } from '../problems/testcase.model';
 import { NotFoundError, AppError } from '../../shared/errors';
 import { LANGUAGE_MAP } from '../../shared/constants/languages';
 
@@ -42,10 +43,15 @@ export class ExecutionService {
       throw new AppError(`Unsupported language: ${language}`, 400);
     }
 
+    const testCases = await Testcase.find({ problemId: problem._id, is_active: true }).sort({ order: 1 });
+    if (testCases.length === 0) {
+      throw new AppError('No test cases found for this problem', 400);
+    }
+
     // Prepare execution jobs
-    const jobs = problem.run_test.map((test) => {
-      const stdin = test.input.join(' ');
-      const expectedOutput = test.output;
+    const jobs = testCases.map((test) => {
+      const stdin = test.input;
+      const expectedOutput = test.expected_output;
       const jobId = crypto.randomUUID();
 
       return {
