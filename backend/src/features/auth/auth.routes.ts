@@ -12,7 +12,7 @@ const router = Router();
 router.post('/signup', validate(signupSchema), authController.signup);
 router.post('/login', validate(loginSchema), authController.login);
 router.post('/refresh', authController.refresh);
-router.post('/logout', requireAuth, authController.logout);
+router.post('/logout', authController.logout);
 router.get('/me', requireAuth, authController.getMe);
 
 // Middleware to check if OAuth is configured

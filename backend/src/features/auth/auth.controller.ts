@@ -3,7 +3,7 @@ import { authService } from './auth.service';
 import { IUser } from '../users/user.model';
 import { env } from '../../config/env';
 import { UnauthorizedError } from '../../shared/errors';
-import { setAuthCookies, getTokenIssueContext } from './auth.cookies';
+import { setAuthCookies, clearAuthCookies, getTokenIssueContext } from './auth.cookies';
 import { REFRESH_TOKEN_COOKIE } from './auth.constants';
 
 export class AuthController {
@@ -45,14 +45,14 @@ export class AuthController {
     }
   };
 
-  public logout = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+  public logout = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const isProduction = env.NODE_ENV === 'production';
-      res.clearCookie('uid', {
-        httpOnly: true,
-        secure: isProduction,
-        sameSite: isProduction ? 'none' : 'lax',
-      });
+      const refreshToken = req.cookies?.[REFRESH_TOKEN_COOKIE];
+      if (refreshToken) {
+        await authService.revokeRefreshToken(refreshToken);
+      }
+
+      clearAuthCookies(res);
       res.status(200).json({ success: true, message: 'Logged out successfully' });
     } catch (error) {
       next(error);
