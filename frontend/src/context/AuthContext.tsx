@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { ReactNode } from 'react';
+import axios from 'axios';
 import { api } from '../lib/axios';
+import { tryRefreshSession } from '../lib/auth-refresh';
 
 interface User {
   _id: string;
@@ -27,9 +29,24 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         const response = await api.get('/auth/me');
         if (response.data.success && response.data.user) {
           setUser(response.data.user);
+          return;
         }
+        setUser(null);
       } catch (error) {
-        // Not authenticated
+        if (axios.isAxiosError(error) && error.response?.status === 401) {
+          const refreshed = await tryRefreshSession();
+          if (refreshed) {
+            try {
+              const retryResponse = await api.get('/auth/me');
+              if (retryResponse.data.success && retryResponse.data.user) {
+                setUser(retryResponse.data.user);
+                return;
+              }
+            } catch {
+              // Fall through to unauthenticated state
+            }
+          }
+        }
         setUser(null);
       } finally {
         setIsLoading(false);
@@ -49,6 +66,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setUser(null);
     } catch (error) {
       console.error('Logout failed:', error);
+      setUser(null);
     }
   };
 
