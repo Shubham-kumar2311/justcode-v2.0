@@ -1,21 +1,74 @@
 import mongoose, { Document, Model, Schema } from 'mongoose';
 
+export type SubmissionStatus =
+  | 'PENDING'
+  | 'COMPILING'
+  | 'RUNNING'
+  | 'JUDGING'
+  | 'ACCEPTED'
+  | 'WRONG_ANSWER'
+  | 'TIME_LIMIT_EXCEEDED'
+  | 'MEMORY_LIMIT_EXCEEDED'
+  | 'RUNTIME_ERROR'
+  | 'COMPILATION_ERROR'
+  | 'INTERNAL_ERROR';
+
+export interface ITestCaseResult {
+  index: number;
+  input: string;
+  expectedOutput: string;
+  actualOutput: string | null;
+  passed: boolean;
+  error: string | null;
+  runtimeMs: number;
+  memoryKB: number;
+}
+
 export interface ISubmission extends Document {
   _id: mongoose.Types.ObjectId;
   userId: mongoose.Types.ObjectId;
   problemId: mongoose.Types.ObjectId;
   code: string;
   language: string;
-  testCaseResults: {
-    input: string;
-    expectedOutput: string;
-    actualOutput: string | null;
-    passed: boolean;
-    error: string | null;
-  }[];
-  status: 'Solved' | 'Attempted';
+  status: SubmissionStatus;
+  verdict: SubmissionStatus | null;
+  runtime: number;       // total ms across all testcases
+  memory: number;        // peak KB
+  compilationOutput: string | null;
+  score: number;         // percentage of testcases passed
+  totalTestcases: number;
+  passedTestcases: number;
+  testCaseResults: ITestCaseResult[];
   submittedAt: Date;
 }
+
+const testCaseResultSchema = new Schema<ITestCaseResult>(
+  {
+    index: { type: Number, required: true },
+    input: { type: String, required: true },
+    expectedOutput: { type: String, required: true },
+    actualOutput: { type: String, default: null },
+    passed: { type: Boolean, required: true },
+    error: { type: String, default: null },
+    runtimeMs: { type: Number, default: 0 },
+    memoryKB: { type: Number, default: 0 },
+  },
+  { _id: false }
+);
+
+const SUBMISSION_STATUSES: SubmissionStatus[] = [
+  'PENDING',
+  'COMPILING',
+  'RUNNING',
+  'JUDGING',
+  'ACCEPTED',
+  'WRONG_ANSWER',
+  'TIME_LIMIT_EXCEEDED',
+  'MEMORY_LIMIT_EXCEEDED',
+  'RUNTIME_ERROR',
+  'COMPILATION_ERROR',
+  'INTERNAL_ERROR',
+];
 
 const submissionSchema = new Schema<ISubmission>(
   {
@@ -38,29 +91,35 @@ const submissionSchema = new Schema<ISubmission>(
       required: true,
       enum: ['c', 'cpp', 'java', 'python', 'javascript'],
     },
-    testCaseResults: [
-      {
-        input: String,
-        expectedOutput: String,
-        actualOutput: String,
-        passed: Boolean,
-        error: String,
-      },
-    ],
     status: {
       type: String,
-      enum: ['Solved', 'Attempted'],
+      enum: SUBMISSION_STATUSES,
       required: true,
+      default: 'PENDING',
     },
+    verdict: {
+      type: String,
+      enum: [...SUBMISSION_STATUSES, null],
+      default: null,
+    },
+    runtime: { type: Number, default: 0 },
+    memory: { type: Number, default: 0 },
+    compilationOutput: { type: String, default: null },
+    score: { type: Number, default: 0 },
+    totalTestcases: { type: Number, default: 0 },
+    passedTestcases: { type: Number, default: 0 },
+    testCaseResults: [testCaseResultSchema],
     submittedAt: {
       type: Date,
       default: Date.now,
     },
-  }
+  },
+  { timestamps: true }
 );
 
 // Indexes for faster history queries
 submissionSchema.index({ userId: 1, problemId: 1 });
 submissionSchema.index({ userId: 1, submittedAt: -1 });
+submissionSchema.index({ problemId: 1, status: 1 });
 
 export const Submission: Model<ISubmission> = mongoose.model<ISubmission>('Submission', submissionSchema);

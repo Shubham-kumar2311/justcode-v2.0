@@ -1,3 +1,4 @@
+import http from 'http';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -8,6 +9,7 @@ import { corsOptions } from './config/cors';
 import { logger } from './utils/logger';
 import { errorHandler } from './middleware/errorHandler.middleware';
 import { authMiddleware } from './middleware/auth.middleware';
+import { initSocketIO } from './config/socket';
 
 import { globalLimiter } from './middleware/rateLimiter.middleware';
 import { requestLogger } from './middleware/requestLogger.middleware';
@@ -24,6 +26,7 @@ import { requireRole } from './middleware/requireRole.middleware';
 import { bullBoardRouter } from './queues';
 
 const app = express();
+const httpServer = http.createServer(app);
 
 // Middleware
 app.use(helmet());
@@ -60,7 +63,10 @@ async function bootstrap() {
   try {
     await connectToMongoDB();
 
-    app.listen(env.PORT, () => {
+    // Initialize Socket.IO before starting the HTTP server
+    initSocketIO(httpServer);
+
+    httpServer.listen(env.PORT, () => {
       logger.info(`Server is running on port ${env.PORT} in ${env.NODE_ENV} mode`);
     });
   } catch (error) {

@@ -8,6 +8,7 @@ import { Problem } from '../problems/problem.model';
 import { Testcase } from '../problems/testcase.model';
 import { NotFoundError, AppError } from '../../shared/errors';
 import { LANGUAGE_MAP } from '../../shared/constants/languages';
+import { compareOutput } from './sandbox/comparator';
 
 export interface TestCaseResult {
   input: string;
@@ -43,9 +44,14 @@ export class ExecutionService {
       throw new AppError(`Unsupported language: ${language}`, 400);
     }
 
-    const testCases = await Testcase.find({ problemId: problem._id, is_active: true }).sort({ order: 1 });
+    const testCases = await Testcase.find({ problemId: problem._id, is_active: true, is_sample: true }).sort({ order: 1 });
     if (testCases.length === 0) {
-      throw new AppError('No test cases found for this problem', 400);
+      // Fall back to all testcases if no sample testcases are marked
+      const allTests = await Testcase.find({ problemId: problem._id, is_active: true }).sort({ order: 1 }).limit(3);
+      if (allTests.length === 0) {
+        throw new AppError('No test cases found for this problem', 400);
+      }
+      testCases.push(...allTests);
     }
 
     // Prepare execution jobs
@@ -88,7 +94,7 @@ export class ExecutionService {
 
       const { result } = item;
       const actualOutput = result.stdout ? result.stdout.trim() : null;
-      const passed = actualOutput === item.expectedOutput;
+      const passed = actualOutput !== null && compareOutput(item.expectedOutput, actualOutput);
 
       // Prioritize error sources
       const error = result.stderr ? result.stderr.trim() :

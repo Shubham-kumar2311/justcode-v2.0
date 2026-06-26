@@ -1,52 +1,61 @@
 import { Submission, ISubmission } from './submission.model';
 import { User } from '../users/user.model';
-import { executionService } from '../execution/execution.service';
 import { SubmitCodeInput, SubmissionHistoryQuery } from './submission.validation';
 import { PaginatedResponse } from '../../shared/validators/pagination.validator';
+import { submissionQueue } from '../../queues/submission.queue';
+import { NotFoundError } from '../../shared/errors';
+import mongoose from 'mongoose';
 
 export class SubmissionService {
   /**
-   * Submits code: runs it against test cases and saves the result to the DB.
-   * Also updates the user's solvedProblems list.
+   * Creates a new submission (PENDING) and enqueues it for async judging.
+   * Returns the submissionId immediately — result comes via Socket.IO.
    */
   public async submitCode(userId: string, data: SubmitCodeInput) {
     const { code, language, problemId } = data;
 
-    // Delegate execution to the execution feature
-    const { testCaseResults, submissionStatus } = await executionService.runCode(code, language, problemId);
-
-    // Save submission
+    // Create submission with PENDING status
     const submission = new Submission({
       userId,
       problemId,
       code,
       language,
-      status: submissionStatus,
-      testCaseResults,
+      status: 'PENDING',
     });
-    const savedSubmission = await submission.save();
+    const saved = await submission.save();
 
-    // Update user's solvedProblems stats
-    const user = await User.findById(userId);
-    if (user) {
-      const problemExists = user.solvedProblems.some((p) => p.problemId.toString() === problemId);
+    // Enqueue to BullMQ for async judging
+    await submissionQueue.add(
+      'judge-submission',
+      { submissionId: saved._id.toString() },
+      { jobId: saved._id.toString() }
+    );
 
-      if (problemExists) {
-        // Append submission to existing problem
-        await User.updateOne(
-          { _id: userId, 'solvedProblems.problemId': problemId },
-          { $push: { 'solvedProblems.$.submissions': savedSubmission._id } }
-        );
-      } else {
-        // Add new problem entry
-        await User.updateOne(
-          { _id: userId },
-          { $push: { solvedProblems: { problemId, submissions: [savedSubmission._id] } } }
-        );
-      }
+    return { submissionId: saved._id, status: 'PENDING' };
+  }
+
+  /**
+   * Get a single submission by ID. User can only fetch their own.
+   */
+  public async getSubmissionById(submissionId: string, userId: string): Promise<ISubmission> {
+    if (!mongoose.Types.ObjectId.isValid(submissionId)) {
+      throw new NotFoundError('Submission');
     }
+    const submission = await Submission.findOne({
+      _id: submissionId,
+      userId,
+    }).lean();
+    if (!submission) {
+      throw new NotFoundError('Submission');
+    }
+    return submission as unknown as ISubmission;
+  }
 
-    return { testCaseResults, submissionStatus, submissionId: savedSubmission._id };
+  /**
+   * Get detailed submission result with per-testcase data.
+   */
+  public async getSubmissionResult(submissionId: string, userId: string): Promise<ISubmission> {
+    return this.getSubmissionById(submissionId, userId);
   }
 
   /**
@@ -63,7 +72,7 @@ export class SubmissionService {
 
     const [data, total] = await Promise.all([
       Submission.find(filter)
-        .populate('problemId', 'title difficulty')
+        .populate('problemId', 'title difficulty frontend_id slug')
         .sort({ submittedAt: -1 })
         .skip(skip)
         .limit(limit)

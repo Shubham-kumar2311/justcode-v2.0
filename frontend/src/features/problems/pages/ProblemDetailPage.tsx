@@ -8,6 +8,16 @@ import { CodeEditor } from '../components/CodeEditor';
 import { Terminal } from '../components/Terminal';
 import { Stopwatch } from '../components/Stopwatch';
 import { Play, Send } from 'lucide-react';
+import { useSubmissionSocket, type SubmissionStatus } from '../../../hooks/useSubmissionSocket';
+
+const TERMINAL_VERDICTS: SubmissionStatus[] = [
+  'ACCEPTED', 'WRONG_ANSWER', 'TIME_LIMIT_EXCEEDED', 'MEMORY_LIMIT_EXCEEDED',
+  'RUNTIME_ERROR', 'COMPILATION_ERROR', 'INTERNAL_ERROR',
+];
+
+function isTerminalStatus(status: SubmissionStatus): boolean {
+  return TERMINAL_VERDICTS.includes(status);
+}
 
 export const ProblemDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -18,6 +28,36 @@ export const ProblemDetailPage: React.FC = () => {
   const [language, setLanguage] = useState('javascript');
   const [isExecuting, setIsExecuting] = useState(false);
   const [executionResult, setExecutionResult] = useState<any>(null);
+  const [activeSubmissionId, setActiveSubmissionId] = useState<string | null>(null);
+
+  const { update: submissionUpdate, reset: resetSubmission } = useSubmissionSocket(activeSubmissionId);
+
+  // Handle real-time submission updates
+  useEffect(() => {
+    if (!submissionUpdate) return;
+
+    const { status } = submissionUpdate;
+
+    if (isTerminalStatus(status)) {
+      // Judging complete — fetch full result for detailed testcase data
+      if (activeSubmissionId) {
+        api.get(`/submissions/${activeSubmissionId}/result`)
+          .then((res) => {
+            setExecutionResult(res.data.submission);
+            setIsExecuting(false);
+            setActiveSubmissionId(null);
+          })
+          .catch(() => {
+            setExecutionResult({ ...submissionUpdate });
+            setIsExecuting(false);
+            setActiveSubmissionId(null);
+          });
+      }
+    } else {
+      // Intermediate status — show progress
+      setExecutionResult({ status, isIntermediate: true });
+    }
+  }, [submissionUpdate, activeSubmissionId]);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['problem', id],
@@ -49,26 +89,45 @@ export const ProblemDetailPage: React.FC = () => {
 
     setIsExecuting(true);
     setExecutionResult(null);
+    resetSubmission();
+    setActiveSubmissionId(null);
+
     try {
-      const endpoint = submit ? '/submissions/submit' : '/execution/run';
-      const response = await api.post(endpoint, {
-        code,
-        language,
-        problemId: data.problem._id,
-      });
-      setExecutionResult(response.data);
+      if (submit) {
+        // Async submit — returns immediately with submissionId
+        const response = await api.post('/submissions/submit', {
+          code,
+          language,
+          problemId: data.problem._id,
+        });
+        const { submissionId } = response.data;
+        setActiveSubmissionId(submissionId);
+        setExecutionResult({ status: 'PENDING', isIntermediate: true });
+        // isExecuting stays true until Socket.IO delivers terminal status
+      } else {
+        // Run code (synchronous, uses only sample testcases)
+        const response = await api.post('/execution/run', {
+          code,
+          language,
+          problemId: data.problem._id,
+        });
+        setExecutionResult(response.data);
+        setIsExecuting(false);
+      }
     } catch (err: any) {
       setExecutionResult({
-        submissionStatus: 'Error',
+        status: 'Error',
         testCaseResults: [{
+          index: 0,
           input: 'N/A',
           expectedOutput: 'N/A',
           actualOutput: null,
           passed: false,
           error: err.response?.data?.message || 'Execution failed due to server error',
+          runtimeMs: 0,
+          memoryKB: 0,
         }],
       });
-    } finally {
       setIsExecuting(false);
     }
   };

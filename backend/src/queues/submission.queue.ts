@@ -1,23 +1,14 @@
-import { Queue, Worker } from 'bullmq';
+import { Queue } from 'bullmq';
 import { queueConnection } from '../config/queue';
-import { logger } from '../utils/logger';
 
-export const submissionQueueName = 'submissionQueue';
+export const submissionQueueName = 'submission-queue';
 
 export const submissionQueue = new Queue(submissionQueueName, {
   connection: queueConnection,
-});
-
-export const submissionWorker = new Worker(
-  submissionQueueName,
-  async (job) => {
-    logger.info(`Processing submission job ${job.id}`);
-    // Submission processing logic goes here
-    return { success: true };
+  defaultJobOptions: {
+    attempts: 3,
+    backoff: { type: 'exponential', delay: 2000 },
+    removeOnComplete: 100,
+    removeOnFail: 200,
   },
-  { connection: queueConnection }
-);
-
-submissionWorker.on('failed', (job, err) => {
-  logger.error(`Submission job ${job?.id} failed`, err);
 });
