@@ -24,6 +24,14 @@ export interface ITestCaseResult {
   memoryKB: number;
 }
 
+export interface IExecutionLog {
+  testcaseIndex: number;
+  stdout: string;
+  stderr: string;
+  runtime: number;  // ms
+  memory: number;   // KB
+}
+
 export interface ISubmission extends Document {
   _id: mongoose.Types.ObjectId;
   userId: mongoose.Types.ObjectId;
@@ -39,6 +47,7 @@ export interface ISubmission extends Document {
   totalTestcases: number;
   passedTestcases: number;
   testCaseResults: ITestCaseResult[];
+  executionLogs: IExecutionLog[];
   submittedAt: Date;
 }
 
@@ -69,6 +78,17 @@ const SUBMISSION_STATUSES: SubmissionStatus[] = [
   'COMPILATION_ERROR',
   'INTERNAL_ERROR',
 ];
+
+const executionLogSchema = new Schema<IExecutionLog>(
+  {
+    testcaseIndex: { type: Number, required: true },
+    stdout: { type: String, default: '' },
+    stderr: { type: String, default: '' },
+    runtime: { type: Number, default: 0 },
+    memory: { type: Number, default: 0 },
+  },
+  { _id: false }
+);
 
 const submissionSchema = new Schema<ISubmission>(
   {
@@ -109,6 +129,7 @@ const submissionSchema = new Schema<ISubmission>(
     totalTestcases: { type: Number, default: 0 },
     passedTestcases: { type: Number, default: 0 },
     testCaseResults: [testCaseResultSchema],
+    executionLogs: { type: [executionLogSchema], default: [] },
     submittedAt: {
       type: Date,
       default: Date.now,

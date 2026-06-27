@@ -4,16 +4,25 @@ import { validate } from '../../middleware/validate.middleware';
 import { problemListQuerySchema } from './problem.validation';
 import { objectIdParamSchema } from '../../shared/validators/objectId.validator';
 import { authMiddleware } from '../../middleware/auth.middleware';
-
 import { requireAuth } from '../../middleware/requireAuth.middleware';
 import { requirePermission } from '../../middleware/requirePermission.middleware';
 import { Permission } from '../../shared/constants/permissions';
+import { submissionController } from '../submissions/submission.controller';
+import { submissionHistoryQuerySchema } from '../submissions/submission.validation';
 
 const router = Router();
 
 // Routes use authMiddleware (optional auth) to determine if user is logged in
 router.get('/', validate(problemListQuerySchema, 'query'), authMiddleware, problemController.getProblems);
 router.get('/:id', validate(objectIdParamSchema, 'params'), authMiddleware, problemController.getProblemById);
+
+// Task 110: GET /api/problems/:id/submissions — admin or own submissions
+router.get(
+  '/:id/submissions',
+  requireAuth,
+  validate(submissionHistoryQuerySchema, 'query'),
+  submissionController.getProblemSubmissions
+);
 
 // Admin Routes (Problem CRUD)
 router.post('/', requireAuth, requirePermission(Permission.MANAGE_PROBLEMS), problemController.createProblem);
@@ -26,3 +35,4 @@ router.put('/:id/testcases/:testcaseId', requireAuth, requirePermission(Permissi
 router.delete('/:id/testcases/:testcaseId', requireAuth, requirePermission(Permission.MANAGE_PROBLEMS), problemController.deleteTestcase);
 
 export { router as problemRoutes };
+

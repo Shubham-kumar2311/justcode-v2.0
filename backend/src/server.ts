@@ -19,6 +19,8 @@ import { authRoutes } from './features/auth/auth.routes';
 import { userRoutes } from './features/users/user.routes';
 import { problemRoutes } from './features/problems/problem.routes';
 import { submissionRoutes } from './features/submissions/submission.routes';
+import { savedCodeRoutes } from './features/submissions/savedcode.routes';
+import { bookmarkRoutes } from './features/submissions/bookmark.routes';
 import { executionRoutes } from './features/execution/execution.routes';
 import { aiRoutes } from './features/ai/ai.routes';
 import { requireAuth } from './middleware/requireAuth.middleware';
@@ -52,6 +54,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/user', userRoutes);
 app.use('/api/problems', problemRoutes);
 app.use('/api/submissions', submissionRoutes);
+app.use('/api/saved-code', savedCodeRoutes);
+app.use('/api/bookmarks', bookmarkRoutes);
 app.use('/api/execution', executionRoutes);
 app.use('/api/ai', aiRoutes);
 

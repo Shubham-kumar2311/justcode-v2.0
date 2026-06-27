@@ -3,8 +3,9 @@ import { User } from '../users/user.model';
 import { SubmitCodeInput, SubmissionHistoryQuery } from './submission.validation';
 import { PaginatedResponse } from '../../shared/validators/pagination.validator';
 import { submissionQueue } from '../../queues/submission.queue';
-import { NotFoundError } from '../../shared/errors';
+import { NotFoundError, UnauthorizedError } from '../../shared/errors';
 import mongoose from 'mongoose';
+import { logger } from '../../utils/logger';
 
 export class SubmissionService {
   /**
@@ -56,6 +57,80 @@ export class SubmissionService {
    */
   public async getSubmissionResult(submissionId: string, userId: string): Promise<ISubmission> {
     return this.getSubmissionById(submissionId, userId);
+  }
+
+  /**
+   * Get public submission history for any user (by userId param).
+   * Returns only accepted/non-code data for public profiles.
+   */
+  public async getUserSubmissions(targetUserId: string, query: SubmissionHistoryQuery): Promise<PaginatedResponse<ISubmission>> {
+    if (!mongoose.Types.ObjectId.isValid(targetUserId)) {
+      throw new NotFoundError('User');
+    }
+    const { page, limit, problemId } = query;
+    const skip = (page - 1) * limit;
+
+    const filter: Record<string, unknown> = { userId: targetUserId };
+    if (problemId) filter.problemId = problemId;
+
+    const [data, total] = await Promise.all([
+      Submission.find(filter)
+        .select('-code -testCaseResults') // Hide code and detailed results on public view
+        .populate('problemId', 'title difficulty frontend_id slug')
+        .sort({ submittedAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Submission.countDocuments(filter),
+    ]);
+
+    return {
+      data: data as unknown as ISubmission[],
+      total,
+      page,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  /**
+   * Get all submissions for a problem.
+   * Admin sees all; regular users see only their own.
+   */
+  public async getProblemSubmissions(
+    problemId: string,
+    requestUserId: string,
+    isAdmin: boolean,
+    query: SubmissionHistoryQuery
+  ): Promise<PaginatedResponse<ISubmission>> {
+    if (!mongoose.Types.ObjectId.isValid(problemId)) {
+      throw new NotFoundError('Problem');
+    }
+    const { page, limit } = query;
+    const skip = (page - 1) * limit;
+
+    const filter: Record<string, unknown> = { problemId };
+    if (!isAdmin) {
+      filter.userId = requestUserId; // Non-admin can only see their own
+    }
+
+    const [data, total] = await Promise.all([
+      Submission.find(filter)
+        .select('-code') // Code is large; omit from list view
+        .populate('userId', 'username')
+        .populate('problemId', 'title difficulty frontend_id slug')
+        .sort({ submittedAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Submission.countDocuments(filter),
+    ]);
+
+    return {
+      data: data as unknown as ISubmission[],
+      total,
+      page,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 
   /**

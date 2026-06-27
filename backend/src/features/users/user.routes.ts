@@ -3,6 +3,8 @@ import { userController } from './user.controller';
 import { validate } from '../../middleware/validate.middleware';
 import { requireAuth } from '../../middleware/requireAuth.middleware';
 import { updateProfileSchema } from './user.validation';
+import { submissionController } from '../submissions/submission.controller';
+import { submissionHistoryQuerySchema } from '../submissions/submission.validation';
 
 const router = Router();
 
@@ -10,5 +12,12 @@ router.use(requireAuth); // All user routes require authentication
 
 router.get('/profile', userController.getProfile);
 router.put('/profile', validate(updateProfileSchema), userController.updateProfile);
+
+// Task 109: GET /api/users/:id/submissions — public submission history
+router.get(
+  '/:id/submissions',
+  validate(submissionHistoryQuerySchema, 'query'),
+  submissionController.getUserSubmissions
+);
 
 export { router as userRoutes };
