@@ -4,6 +4,7 @@ import { ContestRegistration } from './contestRegistration.model';
 import { ContestSubmission } from './contestSubmission.model';
 import { NotFoundError, BadRequestError } from '../../shared/errors';
 import mongoose from 'mongoose';
+import { getIO } from '../../config/socket';
 
 export class ContestController {
   // ─── CRUD (Task 167) ────────────────────────────────────────────────────────
@@ -122,6 +123,17 @@ export class ContestController {
         score,
         penalty
       });
+
+      // Emit Socket.IO event for leaderboard update
+      const io = getIO();
+      if (io) {
+        io.to(`contest_${contestId}`).emit('leaderboard_update', {
+          contestId,
+          userId,
+          score,
+          penalty
+        });
+      }
 
       res.status(201).json({ success: true, data: contestSubmission });
     } catch (error) {
