@@ -10,8 +10,7 @@ const SignupPage = React.lazy(() => import('../features/auth/pages/SignupPage'))
 const ProblemsPage = React.lazy(() => import('../features/problems/pages/ProblemsPage'));
 const ProblemDetailPage = React.lazy(() => import('../features/problems/pages/ProblemDetailPage'));
 const ProfilePage = React.lazy(() => import('../features/users/pages/ProfilePage'));
-
-
+const BookmarksPage = React.lazy(() => import('../features/users/pages/BookmarksPage'));
 
 export const AppRouter: React.FC = () => {
   return (
@@ -35,6 +34,14 @@ export const AppRouter: React.FC = () => {
             element={
               <ProtectedRoute>
                 <ProfilePage />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="bookmarks" 
+            element={
+              <ProtectedRoute>
+                <BookmarksPage />
               </ProtectedRoute>
             } 
           />

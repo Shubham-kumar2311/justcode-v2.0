@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { LogOut, User, Code2 } from 'lucide-react';
+import { LogOut, User, Code2, Bookmark } from 'lucide-react';
+import { SearchBar } from './SearchBar';
 
 export const Navbar: React.FC = () => {
   const { user, logout } = useAuth();
@@ -14,32 +15,46 @@ export const Navbar: React.FC = () => {
 
   return (
     <nav className="glass" style={{ position: 'sticky', top: 0, zIndex: 50 }}>
-      <div className="container flex-between" style={{ height: '64px' }}>
-        <Link to="/" className="flex-center" style={{ gap: '0.5rem' }}>
+      <div className="container flex-between" style={{ height: '64px', gap: '1rem' }}>
+        {/* Logo */}
+        <Link to="/" className="flex-center" style={{ gap: '0.5rem', flexShrink: 0 }}>
           <Code2 size={28} color="var(--accent-primary)" />
           <span className="gradient-text" style={{ fontSize: '1.25rem', fontWeight: 700 }}>
             JUST-CODE
           </span>
         </Link>
 
-        <div className="flex-center" style={{ gap: '1.5rem' }}>
+        {/* Global Search Bar */}
+        <div style={{ flex: '1 1 300px', maxWidth: '480px' }}>
+          <SearchBar placeholder="Search problems..." />
+        </div>
+
+        {/* Nav links + Auth */}
+        <div className="flex-center" style={{ gap: '1.25rem', flexShrink: 0 }}>
           <Link to="/problems" style={{ fontWeight: 500 }}>Problems</Link>
           
           {user ? (
-            <div className="flex-center" style={{ gap: '1rem' }}>
-              <Link to="/profile" className="flex-center" style={{ gap: '0.5rem', color: 'var(--text-secondary)' }}>
+            <div className="flex-center" style={{ gap: '0.75rem' }}>
+              <Link
+                to="/bookmarks"
+                title="My Bookmarks"
+                style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center' }}
+              >
+                <Bookmark size={18} />
+              </Link>
+              <Link to="/profile" className="flex-center" style={{ gap: '0.4rem', color: 'var(--text-secondary)' }}>
                 <User size={18} />
                 <span>{user.username}</span>
               </Link>
-              <button onClick={handleLogout} className="btn btn-secondary" style={{ padding: '0.5rem 1rem' }}>
-                <LogOut size={16} />
+              <button onClick={handleLogout} className="btn btn-secondary" style={{ padding: '0.4rem 0.9rem' }}>
+                <LogOut size={15} />
                 Logout
               </button>
             </div>
           ) : (
-            <div className="flex-center" style={{ gap: '1rem' }}>
-              <Link to="/login" className="btn btn-secondary" style={{ padding: '0.5rem 1rem' }}>Login</Link>
-              <Link to="/signup" className="btn btn-primary" style={{ padding: '0.5rem 1rem' }}>Sign Up</Link>
+            <div className="flex-center" style={{ gap: '0.75rem' }}>
+              <Link to="/login" className="btn btn-secondary" style={{ padding: '0.4rem 0.9rem' }}>Login</Link>
+              <Link to="/signup" className="btn btn-primary" style={{ padding: '0.4rem 0.9rem' }}>Sign Up</Link>
             </div>
           )}
         </div>
