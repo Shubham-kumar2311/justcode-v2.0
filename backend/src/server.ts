@@ -32,6 +32,7 @@ import { dailyChallengeRoutes } from './features/daily-challenges/dailyChallenge
 import { discussionRoutes } from './features/discussions/discussion.routes';
 import { playlistRoutes } from './features/playlists/playlist.routes';
 import { learningPathRoutes } from './features/learning-paths/learningPath.routes';
+import { contestRoutes } from './features/contests/contest.routes';
 
 const app = express();
 const httpServer = http.createServer(app);
@@ -69,6 +70,7 @@ app.use('/api/daily-challenge', dailyChallengeRoutes);
 app.use('/api/discussions', discussionRoutes);
 app.use('/api/playlists', playlistRoutes);
 app.use('/api/learning-paths', learningPathRoutes);
+app.use('/api/contests', contestRoutes);
 
 // Global Error Handler
 app.use(errorHandler);
