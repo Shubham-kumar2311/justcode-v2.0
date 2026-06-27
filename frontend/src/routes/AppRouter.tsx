@@ -17,6 +17,7 @@ const ContestsPage = React.lazy(() => import('../features/contests/pages/Contest
 const ContestDetailPage = React.lazy(() => import('../features/contests/pages/ContestDetailPage').then(m => ({ default: m.ContestDetailPage })));
 const ContestArenaPage = React.lazy(() => import('../features/contests/pages/ContestArenaPage').then(m => ({ default: m.ContestArenaPage })));
 const GlobalLeaderboardPage = React.lazy(() => import('../features/leaderboard/pages/GlobalLeaderboardPage').then(m => ({ default: m.GlobalLeaderboardPage })));
+const AdminDashboardPage = React.lazy(() => import('../features/admin/pages/AdminDashboardPage').then(m => ({ default: m.AdminDashboardPage })));
 
 export const AppRouter: React.FC = () => {
   return (
@@ -64,6 +65,14 @@ export const AppRouter: React.FC = () => {
             } 
           />
           <Route path="leaderboard" element={<GlobalLeaderboardPage />} />
+          <Route 
+            path="admin" 
+            element={
+              <ProtectedRoute>
+                <AdminDashboardPage />
+              </ProtectedRoute>
+            } 
+          />
         </Route>
       </Routes>
     </React.Suspense>
