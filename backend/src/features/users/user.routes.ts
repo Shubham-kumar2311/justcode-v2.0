@@ -14,6 +14,9 @@ router.use(requireAuth); // All user routes require authentication
 router.get('/profile', userController.getProfile);
 router.put('/profile', validate(updateProfileSchema), userController.updateProfile);
 
+router.get('/settings', userController.getSettings);
+router.put('/settings', userController.updateSettings);
+
 // Task 109: GET /api/users/:id/submissions — public submission history
 router.get(
   '/:id/submissions',

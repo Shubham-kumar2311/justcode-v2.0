@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { LogOut, User, Code2, Bookmark, Trophy, Shield } from 'lucide-react';
+import { LogOut, User, Code2, Bookmark, Trophy, Shield, Settings } from 'lucide-react';
 import { SearchBar } from './SearchBar';
 import { NotificationBell } from './NotificationBell';
 
@@ -57,6 +57,9 @@ export const Navbar: React.FC = () => {
               <Link to="/profile" className="flex-center" style={{ gap: '0.4rem', color: 'var(--text-secondary)' }}>
                 <User size={18} />
                 <span>{user.username}</span>
+              </Link>
+              <Link to="/settings" title="Settings" style={{ color: 'var(--text-secondary)', display: 'flex', alignItems: 'center' }}>
+                <Settings size={18} />
               </Link>
               <button onClick={handleLogout} className="btn btn-secondary" style={{ padding: '0.4rem 0.9rem' }}>
                 <LogOut size={15} />

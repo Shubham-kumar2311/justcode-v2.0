@@ -85,6 +85,22 @@ export class UserService {
     return result;
   }
 
+  public async getSettings(userId: string) {
+    const user = await User.findById(userId).select('settings');
+    if (!user) throw new NotFoundError('User not found');
+    return user.settings;
+  }
+
+  public async updateSettings(userId: string, settingsData: any) {
+    const user = await User.findByIdAndUpdate(
+      userId,
+      { $set: { settings: settingsData } },
+      { new: true }
+    ).select('settings');
+    if (!user) throw new NotFoundError('User not found');
+    return user.settings;
+  }
+
   /**
    * Updates user profile details (username, email, password).
    */

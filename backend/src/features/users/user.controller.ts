@@ -34,6 +34,25 @@ export class UserController {
       next(error);
     }
   };
+
+  public getSettings = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const settings = await userService.getSettings(req.user!._id);
+      res.status(200).json({ success: true, data: settings });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  public updateSettings = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const settings = await userService.updateSettings(req.user!._id, req.body);
+      res.status(200).json({ success: true, data: settings });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   public getStats = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const stats = await userStatsService.getUserStats(req.params.id);

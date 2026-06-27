@@ -13,6 +13,13 @@ export interface IUser extends Document {
     problemId: mongoose.Types.ObjectId;
     submissions: mongoose.Types.ObjectId[];
   }[];
+  achievements: string[];
+  settings: {
+    theme: string;
+    editorFontSize: number;
+    editorTabSize: number;
+    emailNotifications: boolean;
+  };
   role: 'user' | 'admin';
   createdAt: Date;
   updatedAt: Date;

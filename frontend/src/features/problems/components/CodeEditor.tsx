@@ -5,6 +5,9 @@ import { python } from '@codemirror/lang-python';
 import { cpp } from '@codemirror/lang-cpp';
 import { java } from '@codemirror/lang-java';
 import { vscodeDark } from '@uiw/codemirror-theme-vscode';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../../../lib/axios';
+import { useAuth } from '../../../context/AuthContext';
 
 interface Props {
   code: string;
@@ -13,6 +16,20 @@ interface Props {
 }
 
 export const CodeEditor: React.FC<Props> = ({ code, language, onChange }) => {
+  const { user } = useAuth();
+  
+  const { data: settings } = useQuery({
+    queryKey: ['user-settings'],
+    queryFn: async () => {
+      const res = await api.get('/users/settings');
+      return res.data.data;
+    },
+    enabled: !!user,
+    staleTime: 5 * 60 * 1000 // Cache for 5 mins
+  });
+
+  const fontSize = settings?.editorFontSize || 14;
+
   const getLanguageExtension = () => {
     switch (language) {
       case 'javascript': return [javascript()];
@@ -38,8 +55,9 @@ export const CodeEditor: React.FC<Props> = ({ code, language, onChange }) => {
           highlightActiveLine: true,
           bracketMatching: true,
           autocompletion: true,
+          tabSize: settings?.editorTabSize || 2
         }}
-        style={{ flex: 1, fontSize: '14px', fontFamily: 'var(--font-mono)' }}
+        style={{ flex: 1, fontSize: `${fontSize}px`, fontFamily: 'var(--font-mono)' }}
       />
     </div>
   );
