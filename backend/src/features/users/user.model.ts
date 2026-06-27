@@ -21,6 +21,7 @@ export interface IUser extends Document {
     emailNotifications: boolean;
   };
   role: 'user' | 'admin';
+  isBanned: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

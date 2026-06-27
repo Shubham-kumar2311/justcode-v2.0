@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '../../lib/axios';
-import { useAuth } from '../../context/AuthContext';
-import { Settings, Save, Monitor, Code, Bell } from 'lucide-react';
+import { api } from '../../../lib/axios';
+import { useAuth } from '../../../context/AuthContext';
+import { Settings, Save, Code, Bell } from 'lucide-react';
 import { Navigate } from 'react-router-dom';
 
 export const UserSettingsPage: React.FC = () => {
