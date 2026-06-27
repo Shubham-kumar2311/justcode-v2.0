@@ -12,9 +12,11 @@ interface EnvConfig {
   JWT_REFRESH_EXPIRES_IN: string;
   AI_API_KEY: string;
   AI_API_HOST: string;
+  OPENROUTER_API_KEY: string;
+  OPENROUTER_MODEL: string;
   FRONTEND_URL: string;
   EXECUTION_PROVIDER: 'judge0' | 'docker';
-  AI_PROVIDER: 'rapidapi' | 'openai';
+  AI_PROVIDER: 'rapidapi' | 'openai' | 'openrouter';
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
   GOOGLE_CALLBACK_URL: string;
@@ -39,11 +41,13 @@ export const env: EnvConfig = {
   JWT_SECRET: getEnvVar('JWT_SECRET'),
   JWT_ACCESS_EXPIRES_IN: getEnvVar('JWT_ACCESS_EXPIRES_IN', process.env.JWT_EXPIRES_IN || '15m'),
   JWT_REFRESH_EXPIRES_IN: getEnvVar('JWT_REFRESH_EXPIRES_IN', '7d'),
-  AI_API_KEY: getEnvVar('AI_API_KEY'),
+  AI_API_KEY: getEnvVar('AI_API_KEY', ''),
   AI_API_HOST: getEnvVar('AI_API_HOST', 'chatgpt-42.p.rapidapi.com'),
+  OPENROUTER_API_KEY: getEnvVar('OPENROUTER_API_KEY', ''),
+  OPENROUTER_MODEL: getEnvVar('OPENROUTER_MODEL', 'google/gemini-2.0-flash-exp:free'),
   FRONTEND_URL: getEnvVar('FRONTEND_URL', 'http://localhost:5173'),
   EXECUTION_PROVIDER: getEnvVar('EXECUTION_PROVIDER', 'judge0') as 'judge0' | 'docker',
-  AI_PROVIDER: getEnvVar('AI_PROVIDER', 'rapidapi') as 'rapidapi' | 'openai',
+  AI_PROVIDER: getEnvVar('AI_PROVIDER', 'openrouter') as 'rapidapi' | 'openai' | 'openrouter',
   GOOGLE_CLIENT_ID: getEnvVar('GOOGLE_CLIENT_ID', 'placeholder'),
   GOOGLE_CLIENT_SECRET: getEnvVar('GOOGLE_CLIENT_SECRET', 'placeholder'),
   GOOGLE_CALLBACK_URL: getEnvVar('GOOGLE_CALLBACK_URL', 'http://localhost:8001/api/auth/google/callback'),

@@ -1,15 +1,38 @@
 import { AIProvider } from './ai.types';
 import { RapidAPIProvider } from './providers/rapidapi.provider';
 import { OpenAIProvider } from './providers/openai.provider';
+import { OpenRouterProvider } from './providers/openrouter.provider';
 import { env } from '../../config/env';
 import { AppError } from '../../shared/errors';
 import { AskHintInput, ReviewCodeInput, ComplexityInput } from './ai.validation';
+import { Cache } from '../../utils/cache';
+import crypto from 'crypto';
 
 export class AIService {
   private provider: AIProvider;
 
   constructor() {
-    this.provider = env.AI_PROVIDER === 'rapidapi' ? new RapidAPIProvider() : new OpenAIProvider();
+    switch (env.AI_PROVIDER) {
+      case 'openrouter':
+        this.provider = new OpenRouterProvider();
+        break;
+      case 'rapidapi':
+        this.provider = new RapidAPIProvider();
+        break;
+      case 'openai':
+        this.provider = new OpenAIProvider();
+        break;
+      default:
+        this.provider = new OpenRouterProvider(); // Default to OpenRouter
+    }
+  }
+
+  /**
+   * Generate a cache key from a prompt hash. Avoids storing large prompts in Redis keys.
+   */
+  private promptCacheKey(prefix: string, prompt: string): string {
+    const hash = crypto.createHash('sha256').update(prompt).digest('hex').slice(0, 24);
+    return `ai:${prefix}:${hash}`;
   }
 
   /**
@@ -32,7 +55,7 @@ export class AIService {
     const withoutCodeBlocks = responseText.replace(/```(?:\w+)?\n[\s\S]*?\n```/g, '');
     const lines = withoutCodeBlocks.split('\n');
     const suggestionLines = lines.filter(line => !line.match(/^(###|Explanation|Below is|This code|\d+\.)/i));
-    return suggestionLines.join('\n').trim() || responseText; // Fallback to full response if all stripped
+    return suggestionLines.join('\n').trim() || responseText;
   }
 
   public async getHint(data: AskHintInput): Promise<string> {
@@ -50,9 +73,16 @@ export class AIService {
       and also give result in indentation.
     `;
 
+    const cacheKey = this.promptCacheKey('hint', prompt);
+    const cached = await Cache.get<string>(cacheKey);
+    if (cached) return cached;
+
     try {
       const response = await this.provider.chat(prompt);
-      return this.extractSuggestion(response);
+      const result = this.extractSuggestion(response);
+      // Cache for 1 hour
+      await Cache.set(cacheKey, result, 3600);
+      return result;
     } catch (error: any) {
       throw new AppError(`AI Provider Error: ${error.message}`, 502);
     }
@@ -79,12 +109,20 @@ export class AIService {
       If the code is already syntactically correct, return it as-is.
     `;
 
+    const cacheKey = this.promptCacheKey('review', prompt);
+    const cached = await Cache.get<string | null>(cacheKey);
+    if (cached !== null && cached !== undefined) return cached;
+
     try {
       const response = await this.provider.chat(prompt);
       const correctedCode = this.extractCodeFromResponse(response, language);
 
       const hasChanges = correctedCode !== code.trim();
-      return hasChanges ? correctedCode : null;
+      const result = hasChanges ? correctedCode : null;
+
+      // Cache for 1 hour (null stored as empty string sentinel)
+      await Cache.set(cacheKey, result ?? '__NO_CHANGES__', 3600);
+      return result;
     } catch (error: any) {
       throw new AppError(`AI Provider Error: ${error.message}`, 502);
     }
@@ -106,8 +144,15 @@ export class AIService {
       \`\`\`
     `;
 
+    const cacheKey = this.promptCacheKey('complexity', prompt);
+    const cached = await Cache.get<string>(cacheKey);
+    if (cached) return cached;
+
     try {
-      return await this.provider.chat(prompt);
+      const result = await this.provider.chat(prompt);
+      // Cache for 1 hour
+      await Cache.set(cacheKey, result, 3600);
+      return result;
     } catch (error: any) {
       throw new AppError(`AI Provider Error: ${error.message}`, 502);
     }
