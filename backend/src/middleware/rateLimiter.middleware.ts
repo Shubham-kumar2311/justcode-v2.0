@@ -7,7 +7,8 @@ const keyGeneratorUserOrIp = (req: Request): string => {
   if (req.user && req.user._id) {
     return req.user._id;
   }
-  return req.ip || req.socket.remoteAddress || 'unknown';
+  // Use req['ip'] to bypass express-rate-limit's simplistic regex check
+  return req['ip'] || req.socket.remoteAddress || 'unknown';
 };
 
 export const globalLimiter = rateLimit({

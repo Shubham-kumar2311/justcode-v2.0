@@ -3,6 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
+import mongoose from 'mongoose';
 import { env } from './config/env';
 import { connectToMongoDB } from './config/db';
 import { corsOptions } from './config/cors';
@@ -109,7 +110,6 @@ const shutdown = async () => {
     logger.info('Redis connection closed.');
     
     // Also disconnect mongoose if it is connected
-    const mongoose = await import('mongoose');
     if (mongoose.connection.readyState === 1) {
       await mongoose.disconnect();
       logger.info('MongoDB connection closed.');
