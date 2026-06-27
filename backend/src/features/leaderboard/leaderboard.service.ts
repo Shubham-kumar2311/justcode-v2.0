@@ -28,7 +28,7 @@ export class LeaderboardService {
         const score = parseInt(results[i + 1], 10);
         
         // Optionally fetch user details from DB to hydrate the response
-        const user = await User.findById(userId).select('username avatar');
+        const user = await User.findById(userId).select('username avatar') as any;
         
         if (user) {
           leaderboard.push({

@@ -2,8 +2,8 @@ import { Request, Response, NextFunction } from 'express';
 import { Contest } from './contest.model';
 import { ContestRegistration } from './contestRegistration.model';
 import { ContestSubmission } from './contestSubmission.model';
-import { NotFoundError, BadRequestError } from '../../shared/errors';
-import mongoose from 'mongoose';
+import { NotFoundError, AppError } from '../../shared/errors';
+import mongoose, { PipelineStage } from 'mongoose';
 import { getIO } from '../../config/socket';
 
 export class ContestController {
@@ -66,11 +66,11 @@ export class ContestController {
     try {
       const contest = await Contest.findById(req.params.id);
       if (!contest) throw new NotFoundError('Contest not found');
-      if (contest.status === 'ended') throw new BadRequestError('Contest has already ended');
+      if (contest.status === 'ended') throw new AppError('Contest has already ended', 400);
 
       const existingRegistration = await ContestRegistration.findOne({ contestId: contest._id, userId: req.user!._id });
       if (existingRegistration) {
-        throw new BadRequestError('Already registered for this contest');
+        throw new AppError('Already registered for this contest', 400);
       }
 
       const registration = await ContestRegistration.create({
@@ -103,15 +103,15 @@ export class ContestController {
 
       const contest = await Contest.findById(contestId);
       if (!contest) throw new NotFoundError('Contest not found');
-      if (contest.status !== 'active') throw new BadRequestError('Contest is not active');
+      if (contest.status !== 'active') throw new AppError('Contest is not active', 400);
 
       const registration = await ContestRegistration.findOne({ contestId, userId });
-      if (!registration) throw new BadRequestError('You are not registered for this contest');
+      if (!registration) throw new AppError('You are not registered for this contest', 400);
 
       // Ensure it is within time limit
       const now = new Date();
       if (now < contest.startTime || now > contest.endTime) {
-        throw new BadRequestError('Contest is not active right now');
+        throw new AppError('Contest is not active right now', 400);
       }
 
       // Record the submission
@@ -148,7 +148,7 @@ export class ContestController {
       const { id: contestId } = req.params;
       
       // Basic grouping by user
-      const pipeline = [
+      const pipeline: PipelineStage[] = [
         { $match: { contestId: new mongoose.Types.ObjectId(contestId) } },
         { 
           $group: { 

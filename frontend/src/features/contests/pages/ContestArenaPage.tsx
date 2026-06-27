@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../../lib/axios';
 import { useAuth } from '../../../context/AuthContext';
 import { Trophy, Clock, Target, AlertCircle } from 'lucide-react';
-import { socket } from '../../../config/socket';
+import { getSocket } from '../../../lib/socket';
 
 export const ContestArenaPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -27,7 +27,8 @@ export const ContestArenaPage: React.FC = () => {
   });
 
   useEffect(() => {
-    if (!socket || !id) return;
+    if (!id) return;
+    const socket = getSocket();
     
     // Join the contest room
     socket.emit('join_room', `contest_${id}`);

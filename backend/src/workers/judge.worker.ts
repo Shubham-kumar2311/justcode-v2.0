@@ -16,6 +16,8 @@ import {
 } from '../features/execution/sandbox/verdict';
 import { isDockerAvailable } from '../features/execution/sandbox/docker-sandbox';
 import { getIO } from '../config/socket';
+import { UserStats } from '../features/users/userStats.model';
+import { Cache } from '../utils/cache';
 
 const SUBMISSION_QUEUE = submissionQueueName;
 const TIME_LIMIT_MS = 5000;       // 5 seconds per testcase
@@ -236,7 +238,7 @@ async function processSubmission(job: Job): Promise<void> {
         }
 
         // Heatmap tracking
-        const historyIndex = stats.solveHistory.findIndex(h => h.date === todayStr);
+        const historyIndex = stats.solveHistory.findIndex((h: any) => h.date === todayStr);
         if (historyIndex >= 0) {
           stats.solveHistory[historyIndex].count += 1;
         } else {

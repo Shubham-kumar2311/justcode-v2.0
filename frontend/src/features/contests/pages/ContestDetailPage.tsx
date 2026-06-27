@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../lib/axios';
 import { useAuth } from '../../../context/AuthContext';
-import { Trophy, Clock, Users, ArrowRight } from 'lucide-react';
+import { Trophy, Users, ArrowRight } from 'lucide-react';
 
 export const ContestDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
