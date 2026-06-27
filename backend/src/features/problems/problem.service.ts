@@ -10,14 +10,14 @@ import { Cache } from '../../utils/cache';
 
 export class ProblemService {
   /**
-   * Fetches paginated problems with optional filters.
+   * Fetches paginated problems with optional filters and sorting.
    */
   public async getProblems(query: ProblemListQuery): Promise<PaginatedResponse<IProblem>> {
-    const { page, limit, difficulty, search, topics, companies, status, is_premium } = query;
+    const { page, limit, difficulty, search, topics, companies, status, is_premium, sort } = query;
     const skip = (page - 1) * limit;
 
     // Cache key for problem list
-    const cacheKey = `problems:page:${page}:limit:${limit}:diff:${difficulty || 'all'}:search:${search || 'none'}:topics:${topics || 'all'}:companies:${companies || 'all'}:status:${status || 'all'}:premium:${is_premium || 'all'}`;
+    const cacheKey = `problems:page:${page}:limit:${limit}:diff:${difficulty || 'all'}:search:${search || 'none'}:topics:${topics || 'all'}:companies:${companies || 'all'}:status:${status || 'all'}:premium:${is_premium || 'all'}:sort:${sort || 'none'}`;
     const cachedData = await Cache.get<PaginatedResponse<IProblem>>(cacheKey);
     if (cachedData) {
       return cachedData;
@@ -38,16 +38,23 @@ export class ProblemService {
     
     if (search) {
       filter.$text = { $search: search }; // Using text index for search
-    } else {
-      // Fallback if we still want regex search when no text index is matching well, but text index is better.
-      // We will stick to the previous regex approach if text index fails or is too strict, but the requirements said create text index.
-      // So we will keep it simple for MVP.
+    }
+
+    // Parse sort param: '-difficulty' → { difficulty: -1 }, 'acceptance_rate' → { acceptance_rate: 1 }
+    const ALLOWED_SORT_FIELDS = ['frontend_id', 'difficulty', 'acceptance_rate', 'title', 'total_submissions'];
+    let sortObj: Record<string, 1 | -1> = { frontend_id: 1 }; // default sort
+    if (sort) {
+      const isDescending = sort.startsWith('-');
+      const fieldName = isDescending ? sort.slice(1) : sort;
+      if (ALLOWED_SORT_FIELDS.includes(fieldName)) {
+        sortObj = { [fieldName]: isDescending ? -1 : 1 };
+      }
     }
 
     const [data, total] = await Promise.all([
       Problem.find(filter)
         .select('-run_test -solution -code_snippets') // Avoid large payloads
-        .sort({ frontend_id: 1 })
+        .sort(sortObj)
         .skip(skip)
         .limit(limit)
         .lean(),

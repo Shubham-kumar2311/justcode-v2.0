@@ -8,6 +8,7 @@ export const problemListQuerySchema = paginationSchema.extend({
   companies: z.union([z.string(), z.array(z.string())]).optional(),
   status: z.enum(['published', 'draft', 'archived']).optional(),
   is_premium: z.string().optional(), // 'true' or 'false'
+  sort: z.string().optional(), // e.g. 'frontend_id', '-difficulty', 'acceptance_rate'
 });
 
 export type ProblemListQuery = z.infer<typeof problemListQuerySchema>;
