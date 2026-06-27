@@ -35,6 +35,7 @@ import { learningPathRoutes } from './features/learning-paths/learningPath.route
 import { contestRoutes } from './features/contests/contest.routes';
 import { leaderboardRoutes } from './features/leaderboard/leaderboard.routes';
 import { adminRoutes } from './features/admin/admin.routes';
+import { notificationRoutes } from './features/notifications/notification.routes';
 
 const app = express();
 const httpServer = http.createServer(app);
@@ -75,6 +76,7 @@ app.use('/api/learning-paths', learningPathRoutes);
 app.use('/api/contests', contestRoutes);
 app.use('/api/leaderboard', leaderboardRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // Global Error Handler
 app.use(errorHandler);

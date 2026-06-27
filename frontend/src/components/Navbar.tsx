@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { LogOut, User, Code2, Bookmark, Trophy, Shield } from 'lucide-react';
 import { SearchBar } from './SearchBar';
+import { NotificationBell } from './NotificationBell';
 
 export const Navbar: React.FC = () => {
   const { user, logout } = useAuth();
@@ -52,6 +53,7 @@ export const Navbar: React.FC = () => {
               >
                 <Bookmark size={18} />
               </Link>
+              <NotificationBell />
               <Link to="/profile" className="flex-center" style={{ gap: '0.4rem', color: 'var(--text-secondary)' }}>
                 <User size={18} />
                 <span>{user.username}</span>
