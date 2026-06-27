@@ -169,10 +169,8 @@ async function processSubmission(job: Job): Promise<void> {
     // Update user solved problems list and UserStats if ACCEPTED
     if (overall.verdict === 'ACCEPTED') {
       const { User } = await import('../features/users/user.model');
-      const { UserStats } = await import('../features/users/userStats.model');
       const { Problem } = await import('../features/problems/problem.model');
-      const { Cache } = await import('../utils/cache');
-
+      
       const user = await User.findById(submission.userId);
       const problem = await Problem.findById(submission.problemId);
       
@@ -251,8 +249,14 @@ async function processSubmission(job: Job): Promise<void> {
 
         // Check for achievements asynchronously
         const { achievementService } = await import('../features/achievements/achievement.service');
-        achievementService.checkAchievements(submission.userId).catch(err => {
+        achievementService.checkAchievements(submission.userId.toString()).catch(err => {
           logger.error('Failed to check achievements', err);
+        });
+
+        // Update global leaderboard
+        const { leaderboardService } = await import('../features/leaderboard/leaderboard.service');
+        leaderboardService.updateScore(submission.userId.toString(), 1).catch(err => {
+          logger.error('Failed to update leaderboard', err);
         });
       }
     }
