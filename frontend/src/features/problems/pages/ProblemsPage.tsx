@@ -1,9 +1,10 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../lib/axios';
 import { useAuth } from '../../../context/AuthContext';
-import { Search, Filter, Bookmark, BookmarkCheck, ChevronUp, ChevronDown } from 'lucide-react';
+import { Search, Bookmark, BookmarkCheck, ChevronUp, ChevronDown } from 'lucide-react';
+import { DailyChallengeBanner } from '../components/DailyChallengeBanner';
 
 interface Problem {
   _id: string;
@@ -24,11 +25,7 @@ const TOPIC_OPTIONS = [
   'Sorting', 'Greedy', 'Depth-First Search', 'Binary Search', 'Tree',
   'Graph', 'Two Pointers', 'Linked List', 'Stack', 'Queue',
 ];
-const STATUS_OPTIONS = [
-  { value: '', label: 'All Status' },
-  { value: 'published', label: 'Published' },
-  { value: 'draft', label: 'Draft' },
-];
+
 
 const getDifficultyColor = (diff: string) => {
   switch (diff) {
@@ -119,6 +116,8 @@ export const ProblemsPage: React.FC = () => {
       <div className="flex-between" style={{ marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
         <h1 style={{ fontSize: '2rem' }}>Problems</h1>
       </div>
+
+      <DailyChallengeBanner />
 
       {/* Filter bar */}
       <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.5rem', flexWrap: 'wrap', alignItems: 'center' }}>

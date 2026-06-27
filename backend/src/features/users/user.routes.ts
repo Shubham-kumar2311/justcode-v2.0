@@ -5,6 +5,7 @@ import { requireAuth } from '../../middleware/requireAuth.middleware';
 import { updateProfileSchema } from './user.validation';
 import { submissionController } from '../submissions/submission.controller';
 import { submissionHistoryQuerySchema } from '../submissions/submission.validation';
+import { objectIdParamSchema } from '../../shared/validators/objectId.validator';
 
 const router = Router();
 
@@ -18,6 +19,24 @@ router.get(
   '/:id/submissions',
   validate(submissionHistoryQuerySchema, 'query'),
   submissionController.getUserSubmissions
+);
+
+router.get(
+  '/:id/stats',
+  validate(objectIdParamSchema, 'params'),
+  userController.getStats
+);
+
+router.get(
+  '/:id/activity',
+  validate(objectIdParamSchema, 'params'),
+  userController.getActivity
+);
+
+router.get(
+  '/:id/achievements',
+  validate(objectIdParamSchema, 'params'),
+  userController.getAchievements
 );
 
 export { router as userRoutes };

@@ -1,12 +1,14 @@
-import React from 'react';
+import React, { lazy } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { ProtectedRoute } from '../components/ProtectedRoute';
 
 // Lazy load pages for better performance
 const LandingPage = React.lazy(() => import('../pages/LandingPage'));
-const LoginPage = React.lazy(() => import('../features/auth/pages/LoginPage'));
-const SignupPage = React.lazy(() => import('../features/auth/pages/SignupPage'));
+const LoginPage = lazy(() => import('../features/auth/pages/LoginPage'));
+const SignupPage = lazy(() => import('../features/auth/pages/SignupPage'));
+const PlaylistsPage = lazy(() => import('../features/problems/pages/PlaylistsPage').then(module => ({ default: module.PlaylistsPage })));
+const LearningPathsPage = lazy(() => import('../features/problems/pages/LearningPathsPage').then(module => ({ default: module.LearningPathsPage })));
 const ProblemsPage = React.lazy(() => import('../features/problems/pages/ProblemsPage'));
 const ProblemDetailPage = React.lazy(() => import('../features/problems/pages/ProblemDetailPage'));
 const ProfilePage = React.lazy(() => import('../features/users/pages/ProfilePage'));
@@ -21,6 +23,8 @@ export const AppRouter: React.FC = () => {
           <Route path="login" element={<LoginPage />} />
           <Route path="signup" element={<SignupPage />} />
           <Route path="problems" element={<ProblemsPage />} />
+          <Route path="playlists" element={<PlaylistsPage />} />
+          <Route path="learning-paths" element={<LearningPathsPage />} />
           <Route 
             path="problems/:id" 
             element={

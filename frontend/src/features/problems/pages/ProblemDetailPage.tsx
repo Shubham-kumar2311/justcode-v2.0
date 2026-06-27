@@ -8,6 +8,7 @@ import { CodeEditor } from '../components/CodeEditor';
 import { Terminal } from '../components/Terminal';
 import { Stopwatch } from '../components/Stopwatch';
 import { Play, Send, Bookmark, BookmarkCheck } from 'lucide-react';
+import { DiscussionsTab } from '../components/DiscussionsTab';
 import { useSubmissionSocket, type SubmissionStatus } from '../../../hooks/useSubmissionSocket';
 
 const TERMINAL_VERDICTS: SubmissionStatus[] = [
@@ -26,6 +27,7 @@ export const ProblemDetailPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState<'description' | 'submissions' | 'discussions'>('description');
 
   const [code, setCode] = useState('');
   const [language, setLanguage] = useState('javascript');
@@ -198,13 +200,27 @@ export const ProblemDetailPage: React.FC = () => {
   if (isError || !data?.problem) return <div className="flex-center" style={{ minHeight: 'calc(100vh - 64px)', color: 'var(--error)' }}>Problem not found.</div>;
 
   const isBookmarked = bookmarkData?.bookmarked ?? false;
+  const problem = data.problem;
 
   return (
     <div style={{ display: 'flex', height: 'calc(100vh - 64px)', overflow: 'hidden' }}>
       
       {/* Left Panel: Description */}
       <div style={{ width: '40%', borderRight: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', background: 'var(--bg-primary)' }}>
-        <ProblemDescription problem={data.problem} />
+        <div className="tab-bar">
+          <button className={`tab-btn ${activeTab === 'description' ? 'active' : ''}`} onClick={() => setActiveTab('description')}>Description</button>
+          <button className={`tab-btn ${activeTab === 'discussions' ? 'active' : ''}`} onClick={() => setActiveTab('discussions')}>Discussions</button>
+          <button className={`tab-btn ${activeTab === 'submissions' ? 'active' : ''}`} onClick={() => setActiveTab('submissions')}>Submissions</button>
+        </div>
+        <div className="pane-content" style={{ overflowY: 'auto' }}>
+          {activeTab === 'description' && problem && <ProblemDescription problem={problem} />}
+          {activeTab === 'discussions' && problem && <DiscussionsTab problemId={problem._id} />}
+          {activeTab === 'submissions' && (
+            <div style={{ padding: '1rem', color: 'var(--text-secondary)' }}>
+              Submission history will be displayed here.
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Right Panel: Editor & Terminal */}

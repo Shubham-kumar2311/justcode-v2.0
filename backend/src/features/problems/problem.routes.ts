@@ -9,6 +9,7 @@ import { requirePermission } from '../../middleware/requirePermission.middleware
 import { Permission } from '../../shared/constants/permissions';
 import { submissionController } from '../submissions/submission.controller';
 import { submissionHistoryQuerySchema } from '../submissions/submission.validation';
+import { discussionController } from '../discussions/discussion.controller';
 
 const router = Router();
 
@@ -34,5 +35,8 @@ router.post('/:id/testcases', requireAuth, requirePermission(Permission.MANAGE_P
 router.put('/:id/testcases/:testcaseId', requireAuth, requirePermission(Permission.MANAGE_PROBLEMS), problemController.updateTestcase);
 router.delete('/:id/testcases/:testcaseId', requireAuth, requirePermission(Permission.MANAGE_PROBLEMS), problemController.deleteTestcase);
 
-export { router as problemRoutes };
+// DISCUSSIONS
+router.get('/:problemId/discussions', discussionController.getProblemDiscussions);
+router.post('/:problemId/discussions', requireAuth, discussionController.createDiscussion);
 
+export { router as problemRoutes };

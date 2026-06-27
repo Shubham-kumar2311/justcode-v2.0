@@ -4,6 +4,9 @@ import { Link } from 'react-router-dom';
 import { api } from '../../../lib/axios';
 import { useAuth } from '../../../context/AuthContext';
 import { User, Settings, Activity } from 'lucide-react';
+import { StreakCounter } from '../components/StreakCounter';
+import { ActivityHeatmap } from '../components/ActivityHeatmap';
+import { AchievementsPanel } from '../components/AchievementsPanel';
 
 export const ProfilePage: React.FC = () => {
   const { user, login } = useAuth();
@@ -12,8 +15,19 @@ export const ProfilePage: React.FC = () => {
   const { data, isLoading, isError } = useQuery({
     queryKey: ['profile', user?._id],
     queryFn: async () => {
-      const response = await api.get('/user/profile');
-      return response.data;
+      const [profileRes, statsRes, activityRes, subsRes] = await Promise.all([
+        api.get('/user/profile'),
+        api.get(`/user/${user?._id}/stats`),
+        api.get(`/user/${user?._id}/activity`),
+        api.get(`/user/${user?._id}/submissions?page=1&limit=10`)
+      ]);
+      return {
+        user: profileRes.data.user,
+        stats: statsRes.data.stats,
+        totalProblems: statsRes.data.totalProblems,
+        activity: activityRes.data.activity,
+        submissions: subsRes.data.data
+      };
     },
     enabled: !!user,
   });
@@ -58,7 +72,7 @@ export const ProfilePage: React.FC = () => {
   if (isLoading) return <div className="flex-center" style={{ minHeight: 'calc(100vh - 64px)' }}>Loading profile...</div>;
   if (isError || !data) return <div className="flex-center" style={{ minHeight: 'calc(100vh - 64px)', color: 'var(--error)' }}>Failed to load profile.</div>;
 
-  const { stats, totalProblems, submissions } = data;
+  const { stats, totalProblems, submissions, activity } = data;
 
   return (
     <div className="container animate-fade-in" style={{ padding: '2rem 1.5rem', minHeight: 'calc(100vh - 64px - 80px)' }}>
@@ -98,9 +112,18 @@ export const ProfilePage: React.FC = () => {
               <h2 style={{ fontSize: '1.5rem', marginBottom: '1.5rem' }}>Problem Solving Stats</h2>
               
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '3rem' }}>
+                <div style={{ gridColumn: '1 / -1', marginBottom: '1rem' }}>
+                  <StreakCounter currentStreak={stats.currentStreak || 0} maxStreak={stats.maxStreak || 0} />
+                </div>
                 <StatCard title="Easy" solved={stats.easy} total={totalProblems.easy} color="var(--success)" />
                 <StatCard title="Medium" solved={stats.medium} total={totalProblems.medium} color="var(--warning)" />
                 <StatCard title="Hard" solved={stats.hard} total={totalProblems.hard} color="var(--error)" />
+                <div style={{ gridColumn: '1 / -1', marginTop: '1rem' }}>
+                  <ActivityHeatmap data={activity || []} />
+                </div>
+                <div style={{ gridColumn: '1 / -1', marginTop: '1rem' }}>
+                  <AchievementsPanel userId={user?._id || ''} />
+                </div>
               </div>
 
               <h2 style={{ fontSize: '1.5rem', marginBottom: '1.5rem' }}>Recent Submissions</h2>
@@ -120,15 +143,15 @@ export const ProfilePage: React.FC = () => {
                       {submissions.slice(0, 10).map((sub: any, idx: number) => (
                         <tr key={idx} style={{ borderBottom: '1px solid var(--border-color)' }}>
                           <td style={{ padding: '1rem 1.5rem', color: 'var(--text-secondary)' }}>
-                            {new Date(sub.submittedAt).toLocaleString()}
+                            {new Date(sub.submittedAt || sub.createdAt).toLocaleString()}
                           </td>
                           <td style={{ padding: '1rem 1.5rem' }}>
-                            <Link to={`/problems/${sub.problemId._id}`} style={{ fontWeight: 500 }}>
-                              {sub.problemId.title}
+                            <Link to={`/problems/${sub.problemId._id || sub.problemId}`} style={{ fontWeight: 500 }}>
+                              {sub.problemId.title || 'Problem'}
                             </Link>
                           </td>
-                          <td style={{ padding: '1rem 1.5rem', color: sub.status === 'Solved' ? 'var(--success)' : 'var(--error)' }}>
-                            {sub.status}
+                          <td style={{ padding: '1rem 1.5rem', color: (sub.verdict === 'ACCEPTED' || sub.status === 'Solved') ? 'var(--success)' : 'var(--error)' }}>
+                            {sub.verdict || sub.status}
                           </td>
                         </tr>
                       ))}

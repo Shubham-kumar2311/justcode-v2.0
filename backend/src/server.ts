@@ -27,6 +27,10 @@ import { aiRoutes } from './features/ai/ai.routes';
 import { requireAuth } from './middleware/requireAuth.middleware';
 import { requireRole } from './middleware/requireRole.middleware';
 import { bullBoardRouter } from './queues';
+import { dailyChallengeRoutes } from './features/daily-challenges/dailyChallenge.routes';
+import { discussionRoutes } from './features/discussions/discussion.routes';
+import { playlistRoutes } from './features/playlists/playlist.routes';
+import { learningPathRoutes } from './features/learning-paths/learningPath.routes';
 
 const app = express();
 const httpServer = http.createServer(app);
@@ -60,9 +64,16 @@ app.use('/api/saved-code', savedCodeRoutes);
 app.use('/api/bookmarks', bookmarkRoutes);
 app.use('/api/execution', executionRoutes);
 app.use('/api/ai', aiRoutes);
+app.use('/api/daily-challenge', dailyChallengeRoutes);
+app.use('/api/discussions', discussionRoutes);
+app.use('/api/playlists', playlistRoutes);
+app.use('/api/learning-paths', learningPathRoutes);
 
 // Global Error Handler
 app.use(errorHandler);
+
+import { achievementService } from './features/achievements/achievement.service';
+import { dailyChallengeService } from './features/daily-challenges/dailyChallenge.service';
 
 // Bootstrap
 async function bootstrap() {
@@ -71,6 +82,12 @@ async function bootstrap() {
 
     // Initialize Socket.IO before starting the HTTP server
     initSocketIO(httpServer);
+
+    // Initialize static data
+    await achievementService.initializeAchievements();
+    
+    // Start cron jobs
+    dailyChallengeService.startCron();
 
     httpServer.listen(env.PORT, () => {
       logger.info(`Server is running on port ${env.PORT} in ${env.NODE_ENV} mode`);

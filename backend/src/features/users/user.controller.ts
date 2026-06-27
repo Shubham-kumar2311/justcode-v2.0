@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { userService } from './user.service';
+import { userStatsService } from './userStats.service';
+import { achievementService } from '../achievements/achievement.service';
 
 export class UserController {
   public getProfile = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -28,6 +30,32 @@ export class UserController {
           email: updatedUser.email,
         },
       });
+    } catch (error) {
+      next(error);
+    }
+  };
+  public getStats = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const stats = await userStatsService.getUserStats(req.params.id);
+      res.status(200).json({ success: true, ...stats });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  public getActivity = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const activity = await userStatsService.getUserActivity(req.params.id);
+      res.status(200).json({ success: true, ...activity });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  public getAchievements = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const achievements = await achievementService.getUserAchievements(req.params.id);
+      res.status(200).json({ success: true, achievements });
     } catch (error) {
       next(error);
     }

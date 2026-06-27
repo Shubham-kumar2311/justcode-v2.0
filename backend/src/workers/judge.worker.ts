@@ -166,14 +166,22 @@ async function processSubmission(job: Job): Promise<void> {
 
     await submission.save();
 
-    // Update user solved problems list if ACCEPTED
+    // Update user solved problems list and UserStats if ACCEPTED
     if (overall.verdict === 'ACCEPTED') {
       const { User } = await import('../features/users/user.model');
+      const { UserStats } = await import('../features/users/userStats.model');
+      const { Problem } = await import('../features/problems/problem.model');
+      const { Cache } = await import('../utils/cache');
+
       const user = await User.findById(submission.userId);
-      if (user) {
+      const problem = await Problem.findById(submission.problemId);
+      
+      if (user && problem) {
         const problemExists = user.solvedProblems.some(
           (p) => p.problemId.toString() === submission.problemId.toString()
         );
+        
+        // Legacy User update
         if (problemExists) {
           await User.updateOne(
             { _id: submission.userId, 'solvedProblems.problemId': submission.problemId },
@@ -185,6 +193,67 @@ async function processSubmission(job: Job): Promise<void> {
             { $push: { solvedProblems: { problemId: submission.problemId, submissions: [submission._id] } } }
           );
         }
+
+        // UserStats Update
+        let stats = await UserStats.findOne({ userId: submission.userId });
+        if (!stats) {
+          stats = new UserStats({ userId: submission.userId });
+        }
+
+        // Update solve counts if it's a new problem
+        if (!stats.solvedProblems.includes(submission.problemId)) {
+          stats.solvedProblems.push(submission.problemId);
+          stats.totalSolved += 1;
+          if (problem.difficulty === 'Easy') stats.easySolved += 1;
+          else if (problem.difficulty === 'Medium') stats.mediumSolved += 1;
+          else if (problem.difficulty === 'Hard') stats.hardSolved += 1;
+        }
+
+        // Streak calculation
+        const now = new Date();
+        const todayStr = now.toISOString().split('T')[0];
+        
+        if (stats.lastSolveDate) {
+          const lastDate = new Date(stats.lastSolveDate);
+          const yesterday = new Date();
+          yesterday.setDate(now.getDate() - 1);
+          
+          const lastDateStr = lastDate.toISOString().split('T')[0];
+          const yesterdayStr = yesterday.toISOString().split('T')[0];
+
+          if (lastDateStr === yesterdayStr) {
+            stats.currentStreak += 1;
+            stats.lastSolveDate = now;
+          } else if (lastDateStr !== todayStr) {
+            stats.currentStreak = 1;
+            stats.lastSolveDate = now;
+          }
+        } else {
+          stats.currentStreak = 1;
+          stats.lastSolveDate = now;
+        }
+
+        if (stats.currentStreak > stats.maxStreak) {
+          stats.maxStreak = stats.currentStreak;
+        }
+
+        // Heatmap tracking
+        const historyIndex = stats.solveHistory.findIndex(h => h.date === todayStr);
+        if (historyIndex >= 0) {
+          stats.solveHistory[historyIndex].count += 1;
+        } else {
+          stats.solveHistory.push({ date: todayStr, count: 1 });
+        }
+
+        await stats.save();
+        await Cache.del(`user:stats:${submission.userId.toString()}`);
+        await Cache.del(`user:profile:${submission.userId.toString()}`);
+
+        // Check for achievements asynchronously
+        const { achievementService } = await import('../features/achievements/achievement.service');
+        achievementService.checkAchievements(submission.userId).catch(err => {
+          logger.error('Failed to check achievements', err);
+        });
       }
     }
 
