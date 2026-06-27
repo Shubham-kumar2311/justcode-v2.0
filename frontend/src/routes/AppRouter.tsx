@@ -13,6 +13,10 @@ const ProblemsPage = React.lazy(() => import('../features/problems/pages/Problem
 const ProblemDetailPage = React.lazy(() => import('../features/problems/pages/ProblemDetailPage'));
 const ProfilePage = React.lazy(() => import('../features/users/pages/ProfilePage'));
 const BookmarksPage = React.lazy(() => import('../features/users/pages/BookmarksPage'));
+const ContestsPage = React.lazy(() => import('../features/contests/pages/ContestsPage').then(m => ({ default: m.ContestsPage })));
+const ContestDetailPage = React.lazy(() => import('../features/contests/pages/ContestDetailPage').then(m => ({ default: m.ContestDetailPage })));
+const ContestArenaPage = React.lazy(() => import('../features/contests/pages/ContestArenaPage').then(m => ({ default: m.ContestArenaPage })));
+const GlobalLeaderboardPage = React.lazy(() => import('../features/leaderboard/pages/GlobalLeaderboardPage').then(m => ({ default: m.GlobalLeaderboardPage })));
 
 export const AppRouter: React.FC = () => {
   return (
@@ -49,6 +53,17 @@ export const AppRouter: React.FC = () => {
               </ProtectedRoute>
             } 
           />
+          <Route path="contests" element={<ContestsPage />} />
+          <Route path="contests/:id" element={<ContestDetailPage />} />
+          <Route 
+            path="contests/:id/arena" 
+            element={
+              <ProtectedRoute>
+                <ContestArenaPage />
+              </ProtectedRoute>
+            } 
+          />
+          <Route path="leaderboard" element={<GlobalLeaderboardPage />} />
         </Route>
       </Routes>
     </React.Suspense>

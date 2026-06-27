@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { LogOut, User, Code2, Bookmark } from 'lucide-react';
+import { LogOut, User, Code2, Bookmark, Trophy } from 'lucide-react';
 import { SearchBar } from './SearchBar';
 
 export const Navbar: React.FC = () => {
@@ -32,6 +32,11 @@ export const Navbar: React.FC = () => {
         {/* Nav links + Auth */}
         <div className="flex-center" style={{ gap: '1.25rem', flexShrink: 0 }}>
           <Link to="/problems" style={{ fontWeight: 500 }}>Problems</Link>
+          <Link to="/contests" style={{ fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+            <Trophy size={16} color="var(--warning)" />
+            Contests
+          </Link>
+          <Link to="/leaderboard" style={{ fontWeight: 500, color: 'var(--accent-primary)' }}>Leaderboard</Link>
           
           {user ? (
             <div className="flex-center" style={{ gap: '0.75rem' }}>
