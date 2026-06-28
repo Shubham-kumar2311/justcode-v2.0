@@ -105,6 +105,7 @@ export class AuthService {
       username,
       email,
       password: hashedPassword,
+      lastLoginAt: new Date(),
     });
 
     await user.save();
@@ -150,6 +151,9 @@ export class AuthService {
     if (!isValid) {
       throw new UnauthorizedError('Invalid email or password');
     }
+
+    user.lastLoginAt = new Date();
+    await user.save();
 
     const tokens = await this.generateTokenPair(user, context);
     return { user, tokens };

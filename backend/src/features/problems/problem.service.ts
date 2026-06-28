@@ -10,11 +10,11 @@ export class ProblemService {
    * Fetches paginated problems with optional filters and sorting.
    */
   public async getProblems(query: ProblemListQuery): Promise<PaginatedResponse<IProblem>> {
-    const { page, limit, difficulty, search, topics, companies, status, is_premium, sort } = query;
+    const { page, limit, difficulty, search, topics, companies, status, isPremium, sort } = query;
     const skip = (page - 1) * limit;
 
     // Cache key for problem list
-    const cacheKey = `problems:page:${page}:limit:${limit}:diff:${difficulty || 'all'}:search:${search || 'none'}:topics:${topics || 'all'}:companies:${companies || 'all'}:status:${status || 'all'}:premium:${is_premium || 'all'}:sort:${sort || 'none'}`;
+    const cacheKey = `problems:page:${page}:limit:${limit}:diff:${difficulty || 'all'}:search:${search || 'none'}:topics:${topics || 'all'}:companies:${companies || 'all'}:status:${status || 'all'}:premium:${isPremium || 'all'}:sort:${sort || 'none'}`;
     const cachedData = await Cache.get<PaginatedResponse<IProblem>>(cacheKey);
     if (cachedData) {
       return cachedData;
@@ -23,7 +23,7 @@ export class ProblemService {
     const filter: any = {};
     if (difficulty) filter.difficulty = difficulty;
     if (status) filter.status = status;
-    if (is_premium !== undefined) filter.is_premium = is_premium === 'true';
+    if (isPremium !== undefined) filter.isPremium = isPremium === 'true';
     if (topics) {
       const topicArray = Array.isArray(topics) ? topics : [topics];
       filter.topics = { $in: topicArray };
@@ -37,9 +37,9 @@ export class ProblemService {
       filter.$text = { $search: search }; // Using text index for search
     }
 
-    // Parse sort param: '-difficulty' → { difficulty: -1 }, 'acceptance_rate' → { acceptance_rate: 1 }
-    const ALLOWED_SORT_FIELDS = ['frontend_id', 'difficulty', 'acceptance_rate', 'title', 'total_submissions'];
-    let sortObj: Record<string, 1 | -1> = { frontend_id: 1 }; // default sort
+    // Parse sort param: '-difficulty' → { difficulty: -1 }, 'acceptanceRate' → { acceptanceRate: 1 }
+    const ALLOWED_SORT_FIELDS = ['frontendId', 'difficulty', 'acceptanceRate', 'title', 'totalSubmissions'];
+    let sortObj: Record<string, 1 | -1> = { frontendId: 1 }; // default sort
     if (sort) {
       const isDescending = sort.startsWith('-');
       const fieldName = isDescending ? sort.slice(1) : sort;
@@ -50,7 +50,7 @@ export class ProblemService {
 
     const [data, total] = await Promise.all([
       Problem.find(filter)
-        .select('-run_test -solution -code_snippets') // Avoid large payloads
+        .select('-solution -codeSnippets') // Avoid large payloads
         .sort(sortObj)
         .skip(skip)
         .limit(limit)
@@ -80,7 +80,7 @@ export class ProblemService {
     let problem = await Cache.get<any>(cacheKey);
 
     if (!problem) {
-      problem = await Problem.findById(problemId).select('-run_test').lean();
+      problem = await Problem.findById(problemId).lean();
       if (!problem) {
         throw new NotFoundError('Problem');
       }
@@ -106,10 +106,16 @@ export class ProblemService {
       }
     }
 
-    const sampleTestcases = await Testcase.find({ problemId: problem._id, is_sample: true, is_active: true })
-      .sort({ order: 1 })
-      .select('input expected_output explanation')
+    const testcaseDoc = await Testcase.findOne({ problemId: problem._id, isActive: true })
+      .select('sampleTests')
       .lean();
+
+    const sampleTestcases = testcaseDoc?.sampleTests?.map((tc: any) => ({
+      _id: tc._id,
+      input: tc.input,
+      expectedOutput: tc.output,
+      explanation: tc.explanation,
+    })) || [];
 
     return { problem, sampleTestcases, userStatus };
   }
@@ -145,23 +151,70 @@ export class ProblemService {
   }
 
   public async createTestcase(problemId: string, data: any) {
-    const testcase = await Testcase.create({ ...data, problemId });
+    let testcaseDoc = await Testcase.findOne({ problemId });
+    if (!testcaseDoc) {
+      testcaseDoc = await Testcase.create({ problemId, sampleTests: [], hiddenTests: [] });
+    }
+    const newTest = {
+      input: data.input,
+      output: data.expectedOutput,
+      explanation: data.explanation,
+    };
+    if (data.isSample) {
+      testcaseDoc.sampleTests.push(newTest as any);
+    } else {
+      testcaseDoc.hiddenTests.push(newTest as any);
+    }
+    await testcaseDoc.save();
     await this.invalidateProblemCache(problemId);
-    return testcase;
+    return testcaseDoc;
   }
 
   public async updateTestcase(problemId: string, testcaseId: string, data: any) {
-    const testcase = await Testcase.findOneAndUpdate({ _id: testcaseId, problemId }, data, { new: true });
-    if (!testcase) throw new NotFoundError('Testcase');
+    const testcaseDoc = await Testcase.findOne({ problemId });
+    if (!testcaseDoc) throw new NotFoundError('Testcase');
+
+    const tcSample = testcaseDoc.sampleTests.id(testcaseId);
+    const tcHidden = testcaseDoc.hiddenTests.id(testcaseId);
+    let tc = tcSample || tcHidden;
+    
+    if (!tc) throw new NotFoundError('Testcase');
+
+    if (data.input !== undefined) tc.input = data.input;
+    if (data.expectedOutput !== undefined) tc.output = data.expectedOutput;
+    if (data.explanation !== undefined) tc.explanation = data.explanation;
+    
+    const wasSample = tcSample != null;
+    if (data.isSample !== undefined && data.isSample !== wasSample) {
+      const tcData = {
+        input: tc.input,
+        output: tc.output,
+        explanation: tc.explanation,
+      };
+      if (data.isSample) {
+        testcaseDoc.hiddenTests.pull({ _id: testcaseId });
+        testcaseDoc.sampleTests.push(tcData as any);
+      } else {
+        testcaseDoc.sampleTests.pull({ _id: testcaseId });
+        testcaseDoc.hiddenTests.push(tcData as any);
+      }
+    }
+
+    await testcaseDoc.save();
     await this.invalidateProblemCache(problemId);
-    return testcase;
+    return testcaseDoc;
   }
 
   public async deleteTestcase(problemId: string, testcaseId: string) {
-    const testcase = await Testcase.findOneAndDelete({ _id: testcaseId, problemId });
-    if (!testcase) throw new NotFoundError('Testcase');
+    const testcaseDoc = await Testcase.findOne({ problemId });
+    if (!testcaseDoc) throw new NotFoundError('Testcase');
+
+    testcaseDoc.sampleTests.pull({ _id: testcaseId });
+    testcaseDoc.hiddenTests.pull({ _id: testcaseId });
+
+    await testcaseDoc.save();
     await this.invalidateProblemCache(problemId);
-    return testcase;
+    return testcaseDoc;
   }
 }
 

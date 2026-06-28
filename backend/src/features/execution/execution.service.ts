@@ -18,6 +18,22 @@ export interface TestCaseResult {
   error: string | null;
 }
 
+function serializeInput(inputObj: any): string {
+  if (typeof inputObj !== 'object' || inputObj === null) return String(inputObj ?? '');
+  return Object.values(inputObj)
+    .map((val) => {
+      if (Array.isArray(val)) return val.join(' ');
+      return String(val);
+    })
+    .join('\n');
+}
+
+function serializeOutput(value: any): string {
+  if (value === null || value === undefined) return '';
+  if (Array.isArray(value)) return value.join(' ');
+  return String(value);
+}
+
 export class ExecutionService {
   private provider: ExecutionProvider;
 
@@ -44,20 +60,22 @@ export class ExecutionService {
       throw new AppError(`Unsupported language: ${language}`, 400);
     }
 
-    const testCases = await Testcase.find({ problemId: problem._id, is_active: true, is_sample: true }).sort({ order: 1 });
+    const testcaseDoc = await Testcase.findOne({ problemId: problem._id, isActive: true });
+    
+    let testCases: any[] = testcaseDoc?.sampleTests || [];
+    if (testCases.length === 0 && testcaseDoc?.hiddenTests && testcaseDoc.hiddenTests.length > 0) {
+      // Fall back to first 3 hidden testcases if no sample testcases are marked
+      testCases = testcaseDoc.hiddenTests.slice(0, 3);
+    }
+
     if (testCases.length === 0) {
-      // Fall back to all testcases if no sample testcases are marked
-      const allTests = await Testcase.find({ problemId: problem._id, is_active: true }).sort({ order: 1 }).limit(3);
-      if (allTests.length === 0) {
-        throw new AppError('No test cases found for this problem', 400);
-      }
-      testCases.push(...allTests);
+      throw new AppError('No test cases found for this problem', 400);
     }
 
     // Prepare execution jobs
     const jobs = testCases.map((test) => {
-      const stdin = test.input;
-      const expectedOutput = test.expected_output;
+      const stdin = serializeInput(test.input);
+      const expectedOutput = serializeOutput(test.output);
       const jobId = crypto.randomUUID();
 
       return {
@@ -68,7 +86,7 @@ export class ExecutionService {
           stdin,
         },
         expectedOutput,
-        originalInput: stdin,
+        originalInput: test.input, // Store original input for API response
       };
     });
 

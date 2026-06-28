@@ -10,10 +10,16 @@ export interface IUserSettings {
 export interface IUser extends Document {
   username: string;
   email: string;
+  displayName?: string;
+  avatar?: string;
+  emailVerified: boolean;
   password?: string;
   googleId?: string;
   githubId?: string;
   salt?: string;
+  tokenVersion: number;
+  lastLoginAt?: Date;
+  isDeleted: boolean;
   achievements: string[];
   settings: IUserSettings;
   role: 'user' | 'admin';
@@ -67,9 +73,23 @@ const userSchema = new Schema<IUser>(
       lowercase: true,
       match: /^\S+@\S+\.\S+$/,
     },
+    displayName: {
+      type: String,
+      trim: true,
+      maxlength: 50,
+    },
+    avatar: {
+      type: String,
+      default: null,
+    },
+    emailVerified: {
+      type: Boolean,
+      default: false,
+    },
     password: {
       type: String,
       select: false,
+      minlength: 8,
     },
     googleId: {
       type: String,
@@ -84,6 +104,18 @@ const userSchema = new Schema<IUser>(
     salt: {
       type: String,
       select: false,
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    lastLoginAt: {
+      type: Date,
+    },
+    isDeleted: {
+      type: Boolean,
+      default: false,
     },
     achievements: {
       type: [String],
@@ -108,6 +140,7 @@ const userSchema = new Schema<IUser>(
 
 // Indexes
 userSchema.index({ isBanned: 1 });
+userSchema.index({ role: 1 });
 
 // Note: Password hashing is now handled in the AuthService to decouple
 // business logic from the Mongoose model and to facilitate the dual-hash migration.

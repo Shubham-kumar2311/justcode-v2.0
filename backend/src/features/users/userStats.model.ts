@@ -22,30 +22,37 @@ const userStatsSchema = new Schema<IUserStats>(
       ref: 'User',
       required: true,
       unique: true,
+      immutable: true,
     },
     totalSolved: {
       type: Number,
       default: 0,
+      min: 0,
     },
     easySolved: {
       type: Number,
       default: 0,
+      min: 0,
     },
     mediumSolved: {
       type: Number,
       default: 0,
+      min: 0,
     },
     hardSolved: {
       type: Number,
       default: 0,
+      min: 0,
     },
     currentStreak: {
       type: Number,
       default: 0,
+      min: 0,
     },
     maxStreak: {
       type: Number,
       default: 0,
+      min: 0,
     },
     lastSolveDate: {
       type: Date,
@@ -53,7 +60,7 @@ const userStatsSchema = new Schema<IUserStats>(
     solveHistory: [
       {
         date: { type: String, required: true }, // Format: YYYY-MM-DD
-        count: { type: Number, required: true, default: 0 },
+        count: { type: Number, required: true, default: 0, min: 0 },
       },
     ],
     solvedProblems: [

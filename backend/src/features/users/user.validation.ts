@@ -3,8 +3,10 @@ import { z } from 'zod';
 export const updateProfileSchema = z.object({
   username: z.string().min(3).max(30).trim().optional(),
   email: z.string().email().trim().toLowerCase().optional(),
-  password: z.string().min(6).max(100).optional(),
-}).refine(data => data.username || data.email || data.password, {
+  password: z.string().min(8).max(100).optional(),
+  displayName: z.string().max(50).trim().optional(),
+  avatar: z.string().url().optional().or(z.literal('')),
+}).refine(data => data.username || data.email || data.password || data.displayName || data.avatar !== undefined, {
   message: 'At least one field must be provided to update',
 });
 

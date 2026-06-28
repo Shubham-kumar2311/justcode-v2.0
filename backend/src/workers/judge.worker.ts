@@ -24,6 +24,22 @@ const TIME_LIMIT_MS = 5000;       // 5 seconds per testcase
 const MEMORY_LIMIT_MB = 256;
 const MEMORY_LIMIT_KB = MEMORY_LIMIT_MB * 1024;
 
+function serializeInput(inputObj: any): string {
+  if (typeof inputObj !== 'object' || inputObj === null) return String(inputObj ?? '');
+  return Object.values(inputObj)
+    .map((val) => {
+      if (Array.isArray(val)) return val.join(' ');
+      return String(val);
+    })
+    .join('\n');
+}
+
+function serializeOutput(value: any): string {
+  if (value === null || value === undefined) return '';
+  if (Array.isArray(value)) return value.join(' ');
+  return String(value);
+}
+
 async function processSubmission(job: Job): Promise<void> {
   const { submissionId } = job.data as { submissionId: string };
 
@@ -55,10 +71,12 @@ async function processSubmission(job: Job): Promise<void> {
     emitStatus('COMPILING');
 
     // Fetch testcases
-    const testcases = await Testcase.find({
+    const testcaseDoc = await Testcase.findOne({
       problemId: submission.problemId,
-      is_active: true,
-    }).sort({ order: 1 });
+      isActive: true,
+    });
+    
+    const testcases = testcaseDoc?.hiddenTests || [];
 
     if (testcases.length === 0) {
       submission.status = 'INTERNAL_ERROR';
@@ -83,10 +101,13 @@ async function processSubmission(job: Job): Promise<void> {
       const tc = testcases[i];
 
       try {
+        const stdin = serializeInput(tc.input);
+        const expectedOutputStr = serializeOutput(tc.output);
+
         const result = await executeCode(
           submission.language,
           submission.code,
-          tc.input,
+          stdin,
           TIME_LIMIT_MS,
           MEMORY_LIMIT_MB
         );
@@ -97,7 +118,7 @@ async function processSubmission(job: Job): Promise<void> {
           compilationOutput = result.stderr || 'Compilation failed';
         }
 
-        const passed = result.exitCode === 0 && compareOutput(tc.expected_output, result.stdout);
+        const passed = result.exitCode === 0 && compareOutput(expectedOutputStr, result.stdout);
 
         const tcVerdict = getTestcaseVerdict({
           passed,
@@ -114,7 +135,7 @@ async function processSubmission(job: Job): Promise<void> {
           verdict: tcVerdict,
           stdout: result.stdout,
           stderr: result.stderr,
-          expectedOutput: tc.expected_output,
+          expectedOutput: expectedOutputStr,
           runtimeMs: result.runtimeMs,
           memoryKB: result.memoryKB,
         });
@@ -130,7 +151,7 @@ async function processSubmission(job: Job): Promise<void> {
           verdict: 'INTERNAL_ERROR',
           stdout: '',
           stderr: err.message || 'Internal error',
-          expectedOutput: tc.expected_output,
+          expectedOutput: serializeOutput(tc.output),
           runtimeMs: 0,
           memoryKB: 0,
         });
@@ -177,60 +198,9 @@ async function processSubmission(job: Job): Promise<void> {
       const problem = await Problem.findById(submission.problemId);
       
       if (user && problem) {
-        // UserStats Update
-        let stats = await UserStats.findOne({ userId: submission.userId });
-        if (!stats) {
-          stats = new UserStats({ userId: submission.userId });
-        }
-
-        // Update solve counts if it's a new problem
-        if (!stats.solvedProblems.includes(submission.problemId)) {
-          stats.solvedProblems.push(submission.problemId);
-          stats.totalSolved += 1;
-          if (problem.difficulty === 'Easy') stats.easySolved += 1;
-          else if (problem.difficulty === 'Medium') stats.mediumSolved += 1;
-          else if (problem.difficulty === 'Hard') stats.hardSolved += 1;
-        }
-
-        // Streak calculation
-        const now = new Date();
-        const todayStr = now.toISOString().split('T')[0];
-        
-        if (stats.lastSolveDate) {
-          const lastDate = new Date(stats.lastSolveDate);
-          const yesterday = new Date();
-          yesterday.setDate(now.getDate() - 1);
-          
-          const lastDateStr = lastDate.toISOString().split('T')[0];
-          const yesterdayStr = yesterday.toISOString().split('T')[0];
-
-          if (lastDateStr === yesterdayStr) {
-            stats.currentStreak += 1;
-            stats.lastSolveDate = now;
-          } else if (lastDateStr !== todayStr) {
-            stats.currentStreak = 1;
-            stats.lastSolveDate = now;
-          }
-        } else {
-          stats.currentStreak = 1;
-          stats.lastSolveDate = now;
-        }
-
-        if (stats.currentStreak > stats.maxStreak) {
-          stats.maxStreak = stats.currentStreak;
-        }
-
-        // Heatmap tracking
-        const historyIndex = stats.solveHistory.findIndex((h: any) => h.date === todayStr);
-        if (historyIndex >= 0) {
-          stats.solveHistory[historyIndex].count += 1;
-        } else {
-          stats.solveHistory.push({ date: todayStr, count: 1 });
-        }
-
-        await stats.save();
-        await Cache.del(`user:stats:${submission.userId.toString()}`);
-        await Cache.del(`user:profile:${submission.userId.toString()}`);
+        // UserStats Update via Service
+        const { userStatsService } = await import('../features/users/userStats.service');
+        await userStatsService.recordSolve(submission.userId, submission.problemId, problem.difficulty);
 
         // Check for achievements asynchronously
         const { achievementService } = await import('../features/achievements/achievement.service');

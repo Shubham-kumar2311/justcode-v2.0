@@ -3,31 +3,29 @@ import mongoose, { Document, Model, Schema } from 'mongoose';
 export interface IProblem extends Document {
   _id: mongoose.Types.ObjectId;
   id: number;
-  frontend_id: number;
+  frontendId: number;
   title: string;
   slug: string;
   difficulty: 'Easy' | 'Medium' | 'Hard';
   description: string;
   examples: {
-    input: string;
-    output: string;
+    exampleNum?: number;
+    exampleText: string;
+    images?: string[];
   }[];
-  run_test: {
-    input: string[];
-    output: string;
-  }[];
-  constraints: string;
-  input_form: string;
+  constraints: string[];
   topics: string[];
   companies: string[];
   hints: string[];
-  code_snippets: Map<string, string>;
+  codeSnippets: Map<string, string>;
   solution?: string;
-  follow_ups: string[];
-  acceptance_rate: number;
-  total_submissions: number;
-  total_accepted: number;
-  is_premium: boolean;
+  followUps: string[];
+  acceptanceRate: number;
+  totalSubmissions: number;
+  totalAccepted: number;
+  isPremium: boolean;
+  likes: number;
+  dislikes: number;
   status: 'published' | 'draft' | 'archived';
   createdAt: Date;
   updatedAt: Date;
@@ -35,43 +33,40 @@ export interface IProblem extends Document {
 
 const problemSchema = new Schema<IProblem>(
   {
-    id: { type: Number, required: true, unique: true },
-    frontend_id: { type: Number, required: true, unique: true },
-    title: { type: String, required: true },
-    slug: { type: String, required: true, unique: true, lowercase: true },
+    id: { type: Number, required: true, unique: true, immutable: true },
+    frontendId: { type: Number, required: true, unique: true, immutable: true },
+    title: { type: String, required: true, trim: true, maxlength: 200 },
+    slug: { type: String, required: true, unique: true, lowercase: true, trim: true, immutable: true },
     difficulty: { type: String, required: true, enum: ['Easy', 'Medium', 'Hard'] },
-    description: { type: String, required: true },
+    description: { type: String, required: true, trim: true },
     examples: [
       {
-        input: { type: String, required: true },
-        output: { type: String, required: true },
+        exampleNum: { type: Number },
+        exampleText: { type: String, required: true },
+        images: { type: [String], default: [] },
       },
     ],
-    run_test: [
-      {
-        input: { type: [String], required: true },
-        output: { type: String, required: true },
-      },
-    ],
-    constraints: { type: String, required: true },
-    input_form: { type: String, required: true },
+    constraints: { type: [String], default: [] },
     topics: { type: [String], default: [] },
     companies: { type: [String], default: [] },
     hints: { type: [String], default: [] },
-    code_snippets: { type: Map, of: String, default: {} },
+    codeSnippets: { type: Map, of: String, default: {} },
     solution: { type: String },
-    follow_ups: { type: [String], default: [] },
-    acceptance_rate: { type: Number, default: 0 },
-    total_submissions: { type: Number, default: 0 },
-    total_accepted: { type: Number, default: 0 },
-    is_premium: { type: Boolean, default: false },
+    followUps: { type: [String], default: [] },
+    acceptanceRate: { type: Number, default: 0, min: 0, max: 100 },
+    totalSubmissions: { type: Number, default: 0, min: 0 },
+    totalAccepted: { type: Number, default: 0, min: 0 },
+    isPremium: { type: Boolean, default: false },
+    likes: { type: Number, default: 0, min: 0 },
+    dislikes: { type: Number, default: 0, min: 0 },
     status: { type: String, enum: ['published', 'draft', 'archived'], default: 'draft' },
   },
   { timestamps: true }
 );
 
 problemSchema.index({ title: 'text', description: 'text' });
-problemSchema.index({ difficulty: 1, frontend_id: 1 });
+problemSchema.index({ difficulty: 1, frontendId: 1 });
 problemSchema.index({ topics: 1 });
+problemSchema.index({ slug: 1 });
 
 export const Problem: Model<IProblem> = mongoose.model<IProblem>('Problem', problemSchema);

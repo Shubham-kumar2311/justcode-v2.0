@@ -82,7 +82,7 @@ export class SubmissionService {
     const [data, total] = await Promise.all([
       Submission.find(filter)
         .select('-code -testCaseResults') // Hide code and detailed results on public view
-        .populate('problemId', 'title difficulty frontend_id slug')
+        .populate('problemId', 'title difficulty frontendId slug')
         .sort({ submittedAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -123,7 +123,7 @@ export class SubmissionService {
       Submission.find(filter)
         .select('-code') // Code is large; omit from list view
         .populate('userId', 'username')
-        .populate('problemId', 'title difficulty frontend_id slug')
+        .populate('problemId', 'title difficulty frontendId slug')
         .sort({ submittedAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -153,7 +153,7 @@ export class SubmissionService {
 
     const [data, total] = await Promise.all([
       Submission.find(filter)
-        .populate('problemId', 'title difficulty frontend_id slug')
+        .populate('problemId', 'title difficulty frontendId slug')
         .sort({ submittedAt: -1 })
         .skip(skip)
         .limit(limit)

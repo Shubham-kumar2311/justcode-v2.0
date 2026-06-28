@@ -5,12 +5,12 @@ import { logger } from '../../utils/logger';
 
 interface SearchResult {
   _id: string;
-  frontend_id: number;
+  frontendId: number;
   title: string;
   slug: string;
   difficulty: string;
   topics: string[];
-  acceptance_rate?: number;
+  acceptanceRate?: number;
   score?: number;
 }
 
@@ -18,7 +18,7 @@ interface AutocompleteResult {
   type: 'problem' | 'topic' | 'company';
   label: string;
   value: string;
-  frontend_id?: number;
+  frontendId?: number;
   difficulty?: string;
   problemId?: string;
 }
@@ -30,7 +30,7 @@ export class SearchService {
 
   /**
    * Main search endpoint.
-   * - If q is numeric → search by frontend_id (highest priority)
+   * - If q is numeric → search by frontendId (highest priority)
    * - Else → text search + regex on topics/companies, ranked by relevance
    */
   public async search(q: string, limit: number = 10): Promise<SearchResult[]> {
@@ -44,43 +44,43 @@ export class SearchService {
 
     let results: SearchResult[] = [];
 
-    // ── Strategy 1: Numeric query → exact frontend_id match ─────────────────
+    // ── Strategy 1: Numeric query → exact frontendId match ─────────────────
     if (/^\d+$/.test(normalizedQ)) {
       const numId = parseInt(normalizedQ, 10);
-      const exactMatch = await Problem.findOne({ frontend_id: numId })
-        .select('frontend_id title slug difficulty topics acceptance_rate')
+      const exactMatch = await Problem.findOne({ frontendId: numId })
+        .select('frontendId title slug difficulty topics acceptanceRate')
         .lean();
 
       if (exactMatch) {
         results.push({
           _id: (exactMatch._id as any).toString(),
-          frontend_id: exactMatch.frontend_id,
+          frontendId: exactMatch.frontendId,
           title: exactMatch.title,
           slug: exactMatch.slug,
           difficulty: exactMatch.difficulty,
           topics: exactMatch.topics || [],
-          acceptance_rate: exactMatch.acceptance_rate,
+          acceptanceRate: exactMatch.acceptanceRate,
           score: 100,
         });
 
         // Also add prefix matches for the number
         const prefixMatches = await Problem.find({
-          frontend_id: { $gte: numId * 10, $lt: (numId + 1) * 10 },
+          frontendId: { $gte: numId * 10, $lt: (numId + 1) * 10 },
           _id: { $ne: exactMatch._id },
         })
-          .select('frontend_id title slug difficulty topics acceptance_rate')
+          .select('frontendId title slug difficulty topics acceptanceRate')
           .limit(limit - 1)
           .lean();
 
         for (const p of prefixMatches) {
           results.push({
             _id: (p._id as any).toString(),
-            frontend_id: p.frontend_id,
+            frontendId: p.frontendId,
             title: p.title,
             slug: p.slug,
             difficulty: p.difficulty,
             topics: p.topics || [],
-            acceptance_rate: p.acceptance_rate,
+            acceptanceRate: p.acceptanceRate,
             score: 80,
           });
         }
@@ -94,7 +94,7 @@ export class SearchService {
           { $text: { $search: normalizedQ } },
           { score: { $meta: 'textScore' } }
         )
-          .select('frontend_id title slug difficulty topics acceptance_rate')
+          .select('frontendId title slug difficulty topics acceptanceRate')
           .sort({ score: { $meta: 'textScore' } })
           .limit(limit * 2) // Fetch extra to re-rank
           .lean();
@@ -115,12 +115,12 @@ export class SearchService {
 
             results.push({
               _id: pid,
-              frontend_id: p.frontend_id,
+              frontendId: p.frontendId,
               title: p.title,
               slug: p.slug,
               difficulty: p.difficulty,
               topics: p.topics || [],
-              acceptance_rate: p.acceptance_rate,
+              acceptanceRate: p.acceptanceRate,
               score,
             });
             existingIds.add(pid);
@@ -137,19 +137,19 @@ export class SearchService {
         title: { $regex: normalizedQ, $options: 'i' },
         _id: { $nin: results.map((r) => r._id) },
       })
-        .select('frontend_id title slug difficulty topics acceptance_rate')
+        .select('frontendId title slug difficulty topics acceptanceRate')
         .limit(limit - results.length)
         .lean();
 
       for (const p of regexResults) {
         results.push({
           _id: (p._id as any).toString(),
-          frontend_id: p.frontend_id,
+          frontendId: p.frontendId,
           title: p.title,
           slug: p.slug,
           difficulty: p.difficulty,
           topics: p.topics || [],
-          acceptance_rate: p.acceptance_rate,
+          acceptanceRate: p.acceptanceRate,
           score: 40,
         });
       }
@@ -161,26 +161,26 @@ export class SearchService {
         topics: { $regex: normalizedQ, $options: 'i' },
         _id: { $nin: results.map((r) => r._id) },
       })
-        .select('frontend_id title slug difficulty topics acceptance_rate')
+        .select('frontendId title slug difficulty topics acceptanceRate')
         .limit(limit - results.length)
         .lean();
 
       for (const p of topicResults) {
         results.push({
           _id: (p._id as any).toString(),
-          frontend_id: p.frontend_id,
+          frontendId: p.frontendId,
           title: p.title,
           slug: p.slug,
           difficulty: p.difficulty,
           topics: p.topics || [],
-          acceptance_rate: p.acceptance_rate,
+          acceptanceRate: p.acceptanceRate,
           score: 30,
         });
       }
     }
 
-    // Sort by score descending, then by frontend_id ascending
-    results.sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || a.frontend_id - b.frontend_id);
+    // Sort by score descending, then by frontendId ascending
+    results.sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || a.frontendId - b.frontendId);
     results = results.slice(0, limit);
 
     // Cache for 5 minutes
@@ -208,16 +208,16 @@ export class SearchService {
     const titleMatches = await Problem.find({
       title: { $regex: `^${normalizedPrefix}`, $options: 'i' },
     })
-      .select('frontend_id title difficulty _id')
+      .select('frontendId title difficulty _id')
       .limit(5)
       .lean();
 
     for (const p of titleMatches) {
       results.push({
         type: 'problem',
-        label: `${p.frontend_id}. ${p.title}`,
+        label: `${p.frontendId}. ${p.title}`,
         value: p.title,
-        frontend_id: p.frontend_id,
+        frontendId: p.frontendId,
         difficulty: p.difficulty,
         problemId: (p._id as any).toString(),
       });

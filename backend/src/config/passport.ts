@@ -20,6 +20,8 @@ if (env.GOOGLE_CLIENT_ID !== 'placeholder') {
           let user = await User.findOne({ googleId: profile.id });
 
           if (user) {
+            user.lastLoginAt = new Date();
+            await user.save();
             return done(null, user);
           }
 
@@ -32,6 +34,7 @@ if (env.GOOGLE_CLIENT_ID !== 'placeholder') {
             if (user) {
               // User exists with same email, link the googleId
               user.googleId = profile.id;
+              user.lastLoginAt = new Date();
               await user.save();
               return done(null, user);
             }
@@ -54,6 +57,10 @@ if (env.GOOGLE_CLIENT_ID !== 'placeholder') {
             googleId: profile.id,
             email: email || `google_${profile.id}@noemail.com`,
             username,
+            displayName: profile.displayName || '',
+            avatar: profile.photos && profile.photos.length > 0 ? profile.photos[0].value : null,
+            emailVerified: true,
+            lastLoginAt: new Date(),
             role: 'user',
           });
 
@@ -83,6 +90,8 @@ if (env.GITHUB_CLIENT_ID !== 'placeholder') {
           let user = await User.findOne({ githubId: profile.id });
 
           if (user) {
+            user.lastLoginAt = new Date();
+            await user.save();
             return done(null, user);
           }
 
@@ -95,6 +104,7 @@ if (env.GITHUB_CLIENT_ID !== 'placeholder') {
             if (user) {
               // User exists with same email, link the githubId
               user.githubId = profile.id;
+              user.lastLoginAt = new Date();
               await user.save();
               return done(null, user);
             }
@@ -120,6 +130,10 @@ if (env.GITHUB_CLIENT_ID !== 'placeholder') {
             githubId: profile.id,
             email: email || `github_${profile.id}@noemail.com`,
             username,
+            displayName: profile.displayName || profile.username || '',
+            avatar: profile.photos && profile.photos.length > 0 ? profile.photos[0].value : null,
+            emailVerified: true,
+            lastLoginAt: new Date(),
             role: 'user',
           });
 

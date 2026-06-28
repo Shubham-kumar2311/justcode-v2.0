@@ -6,43 +6,9 @@ import { Problem } from '../features/problems/problem.model';
 import { Testcase } from '../features/problems/testcase.model';
 import { logger } from '../utils/logger';
 
-/**
- * Parse example_text to extract input and output strings.
- * Example text format: "Input: nums = [2,7,11,15], target = 9\nOutput: [0,1]\nExplanation: ..."
- */
-function parseExample(exampleText: string): { input: string; output: string } {
-  const lines = exampleText.split('\n');
-  const inputLine = lines.find((l) => l.startsWith('Input:'));
-  const outputLine = lines.find((l) => l.startsWith('Output:'));
-  return {
-    input: inputLine ? inputLine.replace(/^Input:\s*/, '').trim() : '',
-    output: outputLine ? outputLine.replace(/^Output:\s*/, '').trim() : '',
-  };
-}
 
-/**
- * Serialize a testcase output value to a string for comparison.
- * Arrays → space-separated, primitives → their string form.
- */
-function serializeOutput(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  if (Array.isArray(value)) return value.join(' ');
-  return String(value);
-}
 
-/**
- * Serialize a testcase input object to a multi-line stdin string.
- * Each value in the object becomes a line of stdin.
- * Arrays are space-joined on their line.
- */
-function serializeInput(inputObj: Record<string, unknown>): string {
-  return Object.values(inputObj)
-    .map((val) => {
-      if (Array.isArray(val)) return val.join(' ');
-      return String(val);
-    })
-    .join('\n');
-}
+
 
 async function seed() {
   try {
@@ -84,34 +50,41 @@ async function seed() {
       const problemId = parseInt(p.problem_id || p.id, 10);
       const frontendId = parseInt(p.frontend_id || p.problem_id || p.id, 10);
 
-      // Parse examples from example_text format or use existing { input, output } format
-      const examples = (p.examples || []).map((ex: any) => {
-        if (ex.example_text) return parseExample(ex.example_text);
-        return { input: ex.input || '', output: ex.output || '' };
+      // Parse examples
+      const examples = (p.examples || []).map((ex: any, idx: number) => {
+        return {
+          exampleNum: idx + 1,
+          exampleText: ex.example_text || ex.input + '\n' + ex.output || '', // Keep exact text or fallback
+          images: [],
+        };
       });
 
-      // Constraints: join array to string if needed
+      // Constraints: keep as array of strings
       const constraints = Array.isArray(p.constraints)
-        ? p.constraints.join('\n')
-        : (p.constraints || '');
+        ? p.constraints
+        : (p.constraints ? [p.constraints] : []);
 
       const problem = await Problem.create({
         id: problemId,
-        frontend_id: frontendId,
+        frontendId: frontendId,
         title: p.title,
         slug: p.problem_slug || p.slug || p.title.toLowerCase().replace(/\s+/g, '-'),
         difficulty: p.difficulty,
         description: p.description || '',
         examples,
-        run_test: p.run_test || [],
         constraints,
-        input_form: p.input_form || '',
         topics: p.topics || [],
         companies: p.companies || [],
         hints: p.hints || [],
-        code_snippets: p.code_snippets || {},
+        codeSnippets: p.code_snippets || {},
         solution: p.solution || undefined,
-        follow_ups: p.follow_ups || [],
+        followUps: p.follow_ups || [],
+        acceptanceRate: p.acceptance_rate || 0,
+        totalSubmissions: p.total_submissions || 0,
+        totalAccepted: p.total_accepted || 0,
+        isPremium: p.is_premium || false,
+        likes: p.likes || 0,
+        dislikes: p.dislikes || 0,
         status: 'published',
       });
 
@@ -132,29 +105,27 @@ async function seed() {
 
       if (!Array.isArray(hiddenTests)) continue;
 
-      let seededCount = 0;
+      const hiddenTestsToInsert = [];
       for (let i = 0; i < hiddenTests.length; i++) {
         const ht = hiddenTests[i];
         if (!ht || ht.output === undefined || ht.output === null) continue;
 
-        const inputStr = typeof ht.input === 'object' && ht.input !== null
-          ? serializeInput(ht.input as Record<string, unknown>)
-          : String(ht.input ?? '');
-
-        const expectedStr = serializeOutput(ht.output);
-
-        await Testcase.create({
-          problemId: mongoId,
-          input: inputStr,
-          expected_output: expectedStr,
-          is_sample: false,
-          order: i,
-          is_active: true,
+        hiddenTestsToInsert.push({
+          input: ht.input,
+          output: ht.output,
         });
-        seededCount++;
       }
 
-      logger.info(`Seeded ${seededCount} testcases for problem ${problemId}`);
+      if (hiddenTestsToInsert.length > 0) {
+        await Testcase.create({
+          problemId: mongoId,
+          hiddenTests: hiddenTestsToInsert,
+          sampleTests: [],
+          isActive: true,
+        });
+      }
+
+      logger.info(`Seeded ${hiddenTestsToInsert.length} testcases for problem ${problemId}`);
     }
 
     logger.info('Database seeded successfully');

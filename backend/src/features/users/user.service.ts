@@ -26,7 +26,7 @@ export class UserService {
     const submissions = await Submission.find({ userId })
       .sort({ submittedAt: -1 })
       .limit(20)
-      .populate('problemId', 'title difficulty frontend_id slug')
+      .populate('problemId', 'title difficulty frontendId slug')
       .select('problemId submittedAt status')
       .lean();
 
