@@ -67,6 +67,5 @@ const problemSchema = new Schema<IProblem>(
 problemSchema.index({ title: 'text', description: 'text' });
 problemSchema.index({ difficulty: 1, frontendId: 1 });
 problemSchema.index({ topics: 1 });
-problemSchema.index({ slug: 1 });
 
 export const Problem: Model<IProblem> = mongoose.model<IProblem>('Problem', problemSchema);

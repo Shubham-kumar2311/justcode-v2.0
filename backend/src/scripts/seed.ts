@@ -6,24 +6,22 @@ import { Problem } from '../features/problems/problem.model';
 import { Testcase } from '../features/problems/testcase.model';
 import { logger } from '../utils/logger';
 
-
-
-
-
 async function seed() {
+  const startTime = Date.now();
+
   try {
     await mongoose.connect(env.MONGODB_URL);
     logger.info('Connected to MongoDB');
 
-    const problemsPath = path.resolve(process.cwd(), '../problems.json');
-    const testcasesPath = path.resolve(process.cwd(), '../testcases.json');
+    const problemsPath = path.resolve(process.cwd(), 'data/problems.json');
+    const testcasesPath = path.resolve(process.cwd(), 'data/testcases.json');
 
     if (!fs.existsSync(problemsPath) || !fs.existsSync(testcasesPath)) {
-      logger.error('problems.json or testcases.json not found in root directory');
+      logger.error(`problems.json or testcases.json not found in data directory: ${problemsPath}`);
       process.exit(1);
     }
 
-    // problems.json is stored as a JSON fragment: `"questions": [...]` without outer braces
+    // Load problems.json
     const rawProblems = fs.readFileSync(problemsPath, 'utf8').trim();
     let parsedProblems: any;
     try {
@@ -35,67 +33,85 @@ async function seed() {
       ? parsedProblems
       : (parsedProblems.questions ?? []);
 
-    // testcases.json is a valid JSON array
+    // Load testcases.json
     const testcasesList: any[] = JSON.parse(fs.readFileSync(testcasesPath, 'utf8'));
 
-    // Clear existing
-    await Problem.deleteMany({});
-    await Testcase.deleteMany({});
-    logger.info('Cleared existing Problem and Testcase collections');
 
-    const problemMap = new Map<number, mongoose.Types.ObjectId>();
 
-    // Seed Problems
-    for (const p of problemsList) {
+    // 1. Seed Problems
+    const problemOps: any[] = problemsList.map(p => {
       const problemId = parseInt(p.problem_id || p.id, 10);
       const frontendId = parseInt(p.frontend_id || p.problem_id || p.id, 10);
 
-      // Parse examples
-      const examples = (p.examples || []).map((ex: any, idx: number) => {
-        return {
-          exampleNum: idx + 1,
-          exampleText: ex.example_text || ex.input + '\n' + ex.output || '', // Keep exact text or fallback
-          images: [],
-        };
-      });
+      const examples = (p.examples || []).map((ex: any, idx: number) => ({
+        exampleNum: idx + 1,
+        exampleText: ex.example_text || ex.input + '\n' + ex.output || '',
+        images: [],
+      }));
 
-      // Constraints: keep as array of strings
       const constraints = Array.isArray(p.constraints)
         ? p.constraints
         : (p.constraints ? [p.constraints] : []);
 
-      const problem = await Problem.create({
-        id: problemId,
-        frontendId: frontendId,
-        title: p.title,
-        slug: p.problem_slug || p.slug || p.title.toLowerCase().replace(/\s+/g, '-'),
-        difficulty: p.difficulty,
-        description: p.description || '',
-        examples,
-        constraints,
-        topics: p.topics || [],
-        companies: p.companies || [],
-        hints: p.hints || [],
-        codeSnippets: p.code_snippets || {},
-        solution: p.solution || undefined,
-        followUps: p.follow_ups || [],
-        acceptanceRate: p.acceptance_rate || 0,
-        totalSubmissions: p.total_submissions || 0,
-        totalAccepted: p.total_accepted || 0,
-        isPremium: p.is_premium || false,
-        likes: p.likes || 0,
-        dislikes: p.dislikes || 0,
-        status: 'published',
-      });
+      return {
+        updateOne: {
+          filter: { id: problemId },
+          update: {
+            $set: {
+              frontendId: frontendId,
+              title: p.title,
+              slug: p.problem_slug || p.slug || p.title.toLowerCase().replace(/\s+/g, '-'),
+              difficulty: p.difficulty,
+              description: p.description || '',
+              examples,
+              constraints,
+              topics: p.topics || [],
+              companies: p.companies || [],
+              hints: p.hints || [],
+              codeSnippets: p.code_snippets || {},
+              solution: p.solution || undefined,
+              followUps: p.follow_ups || [],
+              acceptanceRate: p.acceptance_rate || 0,
+              totalSubmissions: p.total_submissions || 0,
+              totalAccepted: p.total_accepted || 0,
+              isPremium: p.is_premium || false,
+              likes: p.likes || 0,
+              dislikes: p.dislikes || 0,
+              status: 'published',
+            }
+          },
+          upsert: true,
+        }
+      };
+    });
 
-      problemMap.set(problemId, problem._id as mongoose.Types.ObjectId);
-      logger.info(`Seeded problem: ${p.title} (id=${problemId})`);
+    let problemsUpserted = 0;
+    let problemsUpdated = 0;
+    
+    if (problemOps.length > 0) {
+      const BATCH_SIZE = 100;
+      for (let i = 0; i < problemOps.length; i += BATCH_SIZE) {
+        const chunk = problemOps.slice(i, i + BATCH_SIZE);
+        const problemResult = await Problem.bulkWrite(chunk);
+        problemsUpserted += problemResult.upsertedCount || 0;
+        problemsUpdated += problemResult.modifiedCount || 0;
+      }
+    }
+    
+    logger.info(`Bulk write problems: ${problemsUpserted} upserted, ${problemsUpdated} updated`);
+
+    // Fetch all problems to build problem_id -> _id mapping
+    const allProblems = await Problem.find({}, { id: 1, _id: 1 }).lean();
+    const problemMap = new Map<number, mongoose.Types.ObjectId>();
+    for (const p of allProblems) {
+      problemMap.set(p.id, p._id as mongoose.Types.ObjectId);
     }
 
-    // Seed Testcases from hiddenTests structure
+    // 2. Seed Testcases
+    const testcaseOps: any[] = [];
+    
     for (const tcGroup of testcasesList) {
-      const { problemId: rawProblemId, hiddenTests } = tcGroup;
-      const problemId = parseInt(String(rawProblemId), 10);
+      const problemId = parseInt(String(tcGroup.problemId), 10);
       const mongoId = problemMap.get(problemId);
 
       if (!mongoId) {
@@ -103,6 +119,7 @@ async function seed() {
         continue;
       }
 
+      const hiddenTests = tcGroup.hiddenTests;
       if (!Array.isArray(hiddenTests)) continue;
 
       const hiddenTestsToInsert = [];
@@ -117,18 +134,48 @@ async function seed() {
       }
 
       if (hiddenTestsToInsert.length > 0) {
-        await Testcase.create({
-          problemId: mongoId,
-          hiddenTests: hiddenTestsToInsert,
-          sampleTests: [],
-          isActive: true,
+        testcaseOps.push({
+          updateOne: {
+            filter: { problemId: mongoId },
+            update: {
+              $set: {
+                hiddenTests: hiddenTestsToInsert,
+                isActive: true,
+              },
+              $setOnInsert: { sampleTests: [] }
+            },
+            upsert: true,
+          }
         });
       }
-
-      logger.info(`Seeded ${hiddenTestsToInsert.length} testcases for problem ${problemId}`);
     }
 
-    logger.info('Database seeded successfully');
+    let testcasesUpserted = 0;
+    let testcasesUpdated = 0;
+
+    if (testcaseOps.length > 0) {
+      const BATCH_SIZE = 100;
+      for (let i = 0; i < testcaseOps.length; i += BATCH_SIZE) {
+        const chunk = testcaseOps.slice(i, i + BATCH_SIZE);
+        const testcaseResult = await Testcase.bulkWrite(chunk);
+        testcasesUpserted += testcaseResult.upsertedCount || 0;
+        testcasesUpdated += testcaseResult.modifiedCount || 0;
+      }
+    }
+
+    logger.info(`Bulk write testcases: ${testcasesUpserted} upserted, ${testcasesUpdated} updated`);
+
+
+
+    const totalTime = ((Date.now() - startTime) / 1000).toFixed(2);
+    
+    // Summary
+    console.log('\n--- Seeding Summary ---');
+    console.log(`Problems Inserted/Updated: ${problemsUpserted + problemsUpdated} (Upserted: ${problemsUpserted}, Updated: ${problemsUpdated})`);
+    console.log(`Testcases Inserted/Updated: ${testcasesUpserted + testcasesUpdated} (Upserted: ${testcasesUpserted}, Updated: ${testcasesUpdated})`);
+    console.log(`Total Execution Time: ${totalTime}s`);
+    console.log('-----------------------\n');
+
     process.exit(0);
   } catch (error) {
     logger.error('Error seeding database:', error);

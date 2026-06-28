@@ -7,6 +7,7 @@
     "dev": "nodemon",
     "build": "tsc",
     "seed": "ts-node src/scripts/seed.ts",
+    "seed:local": "ts-node src/scripts/seed.local.ts",
     "worker": "ts-node src/workers/index.ts",
     "worker:prod": "node dist/workers/index.js"
   },
