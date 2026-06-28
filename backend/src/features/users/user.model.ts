@@ -1,30 +1,52 @@
 import mongoose, { Document, Model, Schema } from 'mongoose';
-import bcrypt from 'bcrypt';
+
+export interface IUserSettings {
+  theme: 'light' | 'dark' | 'system';
+  editorFontSize: number;
+  editorTabSize: number;
+  emailNotifications: boolean;
+}
 
 export interface IUser extends Document {
-  _id: mongoose.Types.ObjectId;
   username: string;
   email: string;
   password?: string;
   googleId?: string;
   githubId?: string;
-  salt?: string; // Legacy salt for HMAC-SHA256 migration
-  solvedProblems: {
-    problemId: mongoose.Types.ObjectId;
-    submissions: mongoose.Types.ObjectId[];
-  }[];
+  salt?: string;
   achievements: string[];
-  settings: {
-    theme: string;
-    editorFontSize: number;
-    editorTabSize: number;
-    emailNotifications: boolean;
-  };
+  settings: IUserSettings;
   role: 'user' | 'admin';
   isBanned: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
+
+const userSettingsSchema = new Schema<IUserSettings>(
+  {
+    theme: {
+      type: String,
+      enum: ['light', 'dark', 'system'],
+      default: 'dark',
+    },
+    editorFontSize: {
+      type: Number,
+      min: 10,
+      max: 32,
+      default: 14,
+    },
+    editorTabSize: {
+      type: Number,
+      enum: [2, 4, 8],
+      default: 2,
+    },
+    emailNotifications: {
+      type: Boolean,
+      default: true,
+    },
+  },
+  { _id: false }
+);
 
 const userSchema = new Schema<IUser>(
   {
@@ -33,6 +55,9 @@ const userSchema = new Schema<IUser>(
       required: true,
       unique: true,
       trim: true,
+      minlength: 3,
+      maxlength: 30,
+      match: /^[a-zA-Z0-9_]+$/,
     },
     email: {
       type: String,
@@ -40,41 +65,49 @@ const userSchema = new Schema<IUser>(
       unique: true,
       trim: true,
       lowercase: true,
+      match: /^\S+@\S+\.\S+$/,
     },
     password: {
       type: String,
+      select: false,
     },
     googleId: {
       type: String,
+      unique: true,
+      sparse: true,
     },
     githubId: {
       type: String,
+      unique: true,
+      sparse: true,
     },
     salt: {
       type: String,
+      select: false,
     },
-    solvedProblems: [
-      {
-        problemId: {
-          type: mongoose.Schema.Types.ObjectId,
-          ref: 'Problem',
-        },
-        submissions: [
-          {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: 'Submission',
-          },
-        ],
-      },
-    ],
+    achievements: {
+      type: [String],
+      default: [],
+    },
+    settings: {
+      type: userSettingsSchema,
+      default: () => ({}),
+    },
     role: {
       type: String,
       enum: ['user', 'admin'],
       default: 'user',
     },
+    isBanned: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true }
 );
+
+// Indexes
+userSchema.index({ isBanned: 1 });
 
 // Note: Password hashing is now handled in the AuthService to decouple
 // business logic from the Mongoose model and to facilitate the dual-hash migration.

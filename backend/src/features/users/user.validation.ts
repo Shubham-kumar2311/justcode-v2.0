@@ -9,3 +9,14 @@ export const updateProfileSchema = z.object({
 });
 
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
+export const updateSettingsSchema = z.object({
+  theme: z.enum(['light', 'dark', 'system']).optional(),
+  editorFontSize: z.number().min(10).max(32).optional(),
+  editorTabSize: z.union([z.literal(2), z.literal(4), z.literal(8)]).optional(),
+  emailNotifications: z.boolean().optional(),
+}).refine(data => Object.keys(data).length > 0, {
+  message: 'At least one setting must be provided to update',
+});
+
+export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;

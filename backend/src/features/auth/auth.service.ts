@@ -121,7 +121,7 @@ export class AuthService {
     context: TokenIssueContext = {}
   ): Promise<{ user: IUser; tokens: TokenPair }> {
     const { email, password } = data;
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email }).select('+password +salt');
 
     if (!user || !user.password) {
       throw new UnauthorizedError('Invalid email or password');

@@ -1,15 +1,11 @@
 import { User, IUser } from './user.model';
-import { Problem } from '../problems/problem.model';
 import { NotFoundError, ConflictError } from '../../shared/errors';
 import { authService } from '../auth/auth.service';
-import { UpdateProfileInput } from './user.validation';
+import { UpdateProfileInput, UpdateSettingsInput } from './user.validation';
 
 import { Cache } from '../../utils/cache';
 
 export class UserService {
-  /**
-   * Fetches the user profile along with their calculated statistics and submissions.
-   */
   public async getProfile(userId: string) {
     const cacheKey = `user:profile:${userId}`;
     const cachedData = await Cache.get<any>(cacheKey);
@@ -17,68 +13,31 @@ export class UserService {
       return cachedData;
     }
 
-    const user = await User.findById(userId)
-      .populate({
-        path: 'solvedProblems.submissions',
-        select: 'problemId submittedAt status',
-        populate: {
-          path: 'problemId',
-          select: 'id title difficulty',
-        },
-      })
-      .lean();
+    const user = await User.findById(userId).lean();
 
     if (!user) {
       throw new NotFoundError('User');
     }
 
-    const totalProblems = {
-      easy: await Problem.countDocuments({ difficulty: 'Easy' }),
-      medium: await Problem.countDocuments({ difficulty: 'Medium' }),
-      hard: await Problem.countDocuments({ difficulty: 'Hard' }),
-    };
+    const { userStatsService } = await import('./userStats.service');
+    const { stats, totalProblems } = await userStatsService.getUserStats(userId);
 
-    const stats = { easy: 0, medium: 0, hard: 0 };
-    const solvedProblemIds = new Set<string>();
-    const submissions: any[] = [];
-
-    // Process submissions
-    user.solvedProblems.forEach((solved) => {
-      solved.submissions.forEach((submission: any) => {
-        const problem = submission.problemId;
-        if (!problem) return;
-
-        const problemIdStr = problem._id.toString();
-
-        if (submission.status === 'Solved' && !solvedProblemIds.has(problemIdStr)) {
-          if (problem.difficulty === 'Easy' && stats.easy < totalProblems.easy) stats.easy++;
-          else if (problem.difficulty === 'Medium' && stats.medium < totalProblems.medium) stats.medium++;
-          else if (problem.difficulty === 'Hard' && stats.hard < totalProblems.hard) stats.hard++;
-          
-          solvedProblemIds.add(problemIdStr);
-        }
-
-        submissions.push({
-          problemId: problem,
-          submittedAt: submission.submittedAt,
-          status: submission.status,
-        });
-      });
-    });
-
-    // Ensure stats don't exceed total problems
-    stats.easy = Math.min(stats.easy, totalProblems.easy);
-    stats.medium = Math.min(stats.medium, totalProblems.medium);
-    stats.hard = Math.min(stats.hard, totalProblems.hard);
+    const { Submission } = await import('../submissions/submission.model');
+    const submissions = await Submission.find({ userId })
+      .sort({ submittedAt: -1 })
+      .limit(20)
+      .populate('problemId', 'title difficulty frontend_id slug')
+      .select('problemId submittedAt status')
+      .lean();
 
     // Omit sensitive data
     const { password, salt, ...safeUser } = user;
 
     const result = {
       user: safeUser,
-      stats,
+      stats: { easy: stats.easy, medium: stats.medium, hard: stats.hard },
       totalProblems,
-      submissions: submissions.sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()),
+      submissions,
     };
 
     await Cache.set(cacheKey, result, 120); // Cache for 2 minutes
@@ -91,7 +50,7 @@ export class UserService {
     return user.settings;
   }
 
-  public async updateSettings(userId: string, settingsData: any) {
+  public async updateSettings(userId: string, settingsData: UpdateSettingsInput) {
     const user = await User.findByIdAndUpdate(
       userId,
       { $set: { settings: settingsData } },

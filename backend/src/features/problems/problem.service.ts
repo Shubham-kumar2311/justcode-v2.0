@@ -1,11 +1,8 @@
 import { Problem, IProblem } from './problem.model';
-import { User } from '../users/user.model';
-import { Submission } from '../submissions/submission.model';
 import { Testcase } from './testcase.model';
 import { NotFoundError } from '../../shared/errors';
 import { ProblemListQuery } from './problem.validation';
 import { PaginatedResponse } from '../../shared/validators/pagination.validator';
-import mongoose from 'mongoose';
 import { Cache } from '../../utils/cache';
 
 export class ProblemService {
@@ -93,28 +90,19 @@ export class ProblemService {
     let userStatus = { status: 'NotAttempted', code: null as string | null, language: null as string | null };
 
     if (userId) {
-      const user = await User.findById(userId).lean();
-      if (user) {
-        const solvedProblem = user.solvedProblems.find(
-          (sp) => sp.problemId.toString() === problemId
-        );
+      const { Submission } = await import('../submissions/submission.model');
+      
+      const lastSubmission = await Submission.findOne({ userId, problemId })
+        .sort({ submittedAt: -1 })
+        .select('status code language')
+        .lean();
 
-        if (solvedProblem && solvedProblem.submissions.length > 0) {
-          // Get the latest submission
-          const lastSubmissionId = solvedProblem.submissions[solvedProblem.submissions.length - 1];
-          // We need Submission model for this, but since it's a circular dependency in a way, 
-          // we use mongoose.model directly to fetch it or rely on the imported Submission model.
-          const SubmissionModel = mongoose.model('Submission');
-          const lastSubmission = await SubmissionModel.findById(lastSubmissionId).lean() as any;
-          
-          if (lastSubmission) {
-            userStatus = {
-              status: lastSubmission.status,
-              code: lastSubmission.code,
-              language: lastSubmission.language,
-            };
-          }
-        }
+      if (lastSubmission) {
+        userStatus = {
+          status: lastSubmission.status,
+          code: lastSubmission.code,
+          language: lastSubmission.language,
+        };
       }
     }
 

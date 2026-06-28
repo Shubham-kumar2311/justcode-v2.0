@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { userController } from './user.controller';
 import { validate } from '../../middleware/validate.middleware';
 import { requireAuth } from '../../middleware/requireAuth.middleware';
-import { updateProfileSchema } from './user.validation';
+import { updateProfileSchema, updateSettingsSchema } from './user.validation';
 import { submissionController } from '../submissions/submission.controller';
 import { submissionHistoryQuerySchema } from '../submissions/submission.validation';
 import { objectIdParamSchema } from '../../shared/validators/objectId.validator';
@@ -15,7 +15,7 @@ router.get('/profile', userController.getProfile);
 router.put('/profile', validate(updateProfileSchema), userController.updateProfile);
 
 router.get('/settings', userController.getSettings);
-router.put('/settings', userController.updateSettings);
+router.put('/settings', validate(updateSettingsSchema), userController.updateSettings);
 
 // Task 109: GET /api/users/:id/submissions — public submission history
 router.get(

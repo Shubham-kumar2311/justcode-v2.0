@@ -177,23 +177,6 @@ async function processSubmission(job: Job): Promise<void> {
       const problem = await Problem.findById(submission.problemId);
       
       if (user && problem) {
-        const problemExists = user.solvedProblems.some(
-          (p) => p.problemId.toString() === submission.problemId.toString()
-        );
-        
-        // Legacy User update
-        if (problemExists) {
-          await User.updateOne(
-            { _id: submission.userId, 'solvedProblems.problemId': submission.problemId },
-            { $addToSet: { 'solvedProblems.$.submissions': submission._id } }
-          );
-        } else {
-          await User.updateOne(
-            { _id: submission.userId },
-            { $push: { solvedProblems: { problemId: submission.problemId, submissions: [submission._id] } } }
-          );
-        }
-
         // UserStats Update
         let stats = await UserStats.findOne({ userId: submission.userId });
         if (!stats) {
