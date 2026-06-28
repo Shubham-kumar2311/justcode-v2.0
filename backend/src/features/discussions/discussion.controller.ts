@@ -1,13 +1,13 @@
 import { Request, Response, NextFunction } from 'express';
 import { Discussion, Comment } from './discussion.model';
-import { NotFoundError } from '../../shared/errors';
+import { NotFoundError, ForbiddenError } from '../../shared/errors';
 
 export class DiscussionController {
   // DISCUSSIONS
   public getProblemDiscussions = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { problemId } = req.params;
-      const discussions = await Discussion.find({ problemId })
+      const discussions = await Discussion.find({ problemId, isDeleted: false })
         .populate('userId', 'username avatar')
         .sort({ createdAt: -1 });
       res.status(200).json({ success: true, data: discussions });
@@ -35,7 +35,8 @@ export class DiscussionController {
 
   public getDiscussion = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const discussion = await Discussion.findById(req.params.id).populate('userId', 'username avatar');
+      const discussion = await Discussion.findOne({ _id: req.params.id, isDeleted: false })
+        .populate('userId', 'username avatar');
       if (!discussion) throw new NotFoundError('Discussion not found');
       res.status(200).json({ success: true, data: discussion });
     } catch (error) {
@@ -43,24 +44,46 @@ export class DiscussionController {
     }
   };
 
-  public voteDiscussion = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  public deleteDiscussion = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const discussion = await Discussion.findById(req.params.id);
+      const discussionId = req.params.id;
+      const discussion = await Discussion.findOne({ _id: discussionId, isDeleted: false });
       if (!discussion) throw new NotFoundError('Discussion not found');
-
-      const userId = req.user!._id;
-      const hasVoted = discussion.upvotedBy.some(id => id.toString() === userId.toString());
-
-      if (hasVoted) {
-        discussion.upvotedBy = discussion.upvotedBy.filter(id => id.toString() !== userId.toString()) as any;
-        discussion.upvotes -= 1;
-      } else {
-        discussion.upvotedBy.push(userId as any);
-        discussion.upvotes += 1;
+      
+      if (discussion.userId.toString() !== req.user!._id.toString() && req.user!.role !== 'admin') {
+        throw new ForbiddenError('Not authorized to delete this discussion');
       }
 
-      await discussion.save();
-      res.status(200).json({ success: true, upvotes: discussion.upvotes, hasVoted: !hasVoted });
+      await Discussion.findByIdAndUpdate(discussionId, { isDeleted: true });
+      await Comment.updateMany({ discussionId }, { isDeleted: true });
+
+      res.status(200).json({ success: true, message: 'Discussion deleted successfully' });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  public voteDiscussion = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const discussionId = req.params.id;
+      const userId = req.user!._id;
+      
+      const discussion = await Discussion.findOne({ _id: discussionId, isDeleted: false });
+      if (!discussion) throw new NotFoundError('Discussion not found');
+
+      const hasVoted = discussion.upvotedBy.some(id => id.toString() === userId.toString());
+
+      const updateOp = hasVoted
+        ? { $pull: { upvotedBy: userId } }
+        : { $addToSet: { upvotedBy: userId } };
+
+      const updatedDiscussion = await Discussion.findByIdAndUpdate(discussionId, updateOp, { new: true });
+      
+      res.status(200).json({ 
+        success: true, 
+        upvotes: updatedDiscussion?.upvotes || 0, 
+        hasVoted: !hasVoted 
+      });
     } catch (error) {
       next(error);
     }
@@ -70,7 +93,7 @@ export class DiscussionController {
   public getDiscussionComments = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { id: discussionId } = req.params;
-      const comments = await Comment.find({ discussionId })
+      const comments = await Comment.find({ discussionId, isDeleted: false })
         .populate('userId', 'username avatar')
         .sort({ createdAt: 1 });
       res.status(200).json({ success: true, data: comments });
@@ -83,6 +106,10 @@ export class DiscussionController {
     try {
       const { id: discussionId } = req.params;
       const { content, parentCommentId } = req.body;
+      
+      const discussion = await Discussion.findOne({ _id: discussionId, isDeleted: false });
+      if (!discussion) throw new NotFoundError('Discussion not found');
+
       const comment = await Comment.create({
         discussionId,
         userId: req.user!._id,
@@ -90,7 +117,29 @@ export class DiscussionController {
         parentCommentId
       });
       await comment.populate('userId', 'username avatar');
+      
+      await Discussion.findByIdAndUpdate(discussionId, { $inc: { commentCount: 1 } });
+
       res.status(201).json({ success: true, data: comment });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  public deleteComment = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const commentId = req.params.commentId;
+      const comment = await Comment.findOne({ _id: commentId, isDeleted: false });
+      if (!comment) throw new NotFoundError('Comment not found');
+
+      if (comment.userId.toString() !== req.user!._id.toString() && req.user!.role !== 'admin') {
+        throw new ForbiddenError('Not authorized to delete this comment');
+      }
+
+      await Comment.findByIdAndUpdate(commentId, { isDeleted: true });
+      await Discussion.findByIdAndUpdate(comment.discussionId, { $inc: { commentCount: -1 } });
+
+      res.status(200).json({ success: true, message: 'Comment deleted successfully' });
     } catch (error) {
       next(error);
     }
@@ -98,22 +147,25 @@ export class DiscussionController {
 
   public voteComment = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const comment = await Comment.findById(req.params.commentId);
+      const commentId = req.params.commentId;
+      const userId = req.user!._id;
+
+      const comment = await Comment.findOne({ _id: commentId, isDeleted: false });
       if (!comment) throw new NotFoundError('Comment not found');
 
-      const userId = req.user!._id;
       const hasVoted = comment.upvotedBy.some(id => id.toString() === userId.toString());
 
-      if (hasVoted) {
-        comment.upvotedBy = comment.upvotedBy.filter(id => id.toString() !== userId.toString()) as any;
-        comment.upvotes -= 1;
-      } else {
-        comment.upvotedBy.push(userId as any);
-        comment.upvotes += 1;
-      }
+      const updateOp = hasVoted
+        ? { $pull: { upvotedBy: userId } }
+        : { $addToSet: { upvotedBy: userId } };
 
-      await comment.save();
-      res.status(200).json({ success: true, upvotes: comment.upvotes, hasVoted: !hasVoted });
+      const updatedComment = await Comment.findByIdAndUpdate(commentId, updateOp, { new: true });
+
+      res.status(200).json({ 
+        success: true, 
+        upvotes: updatedComment?.upvotes || 0, 
+        hasVoted: !hasVoted 
+      });
     } catch (error) {
       next(error);
     }

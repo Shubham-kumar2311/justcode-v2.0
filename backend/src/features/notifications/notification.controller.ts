@@ -36,7 +36,25 @@ export class NotificationController {
       
       const notification = await Notification.findOneAndUpdate(
         { _id: id, userId: req.user!._id },
-        { read: true },
+        { read: true, readAt: new Date() },
+        { new: true }
+      );
+
+      if (!notification) throw new NotFoundError('Notification not found');
+
+      res.status(200).json({ success: true, data: notification });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  public markAsUnread = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { id } = req.params;
+      
+      const notification = await Notification.findOneAndUpdate(
+        { _id: id, userId: req.user!._id },
+        { read: false, $unset: { readAt: 1 } },
         { new: true }
       );
 
@@ -52,7 +70,7 @@ export class NotificationController {
     try {
       await Notification.updateMany(
         { userId: req.user!._id, read: false },
-        { $set: { read: true } }
+        { $set: { read: true, readAt: new Date() } }
       );
 
       res.status(200).json({ success: true, message: 'All notifications marked as read' });

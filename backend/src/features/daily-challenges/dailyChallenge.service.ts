@@ -35,7 +35,6 @@ export class DailyChallengeService {
       await DailyChallenge.create({
         date: dateStr,
         problemId,
-        difficulty,
       });
 
       logger.info(`Generated daily challenge for ${dateStr} (Problem: ${problemId})`);

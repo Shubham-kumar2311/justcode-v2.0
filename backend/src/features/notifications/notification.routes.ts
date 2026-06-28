@@ -9,5 +9,6 @@ router.use(requireAuth);
 router.get('/', notificationController.getNotifications);
 router.put('/read-all', notificationController.markAllAsRead);
 router.put('/:id/read', notificationController.markAsRead);
+router.put('/:id/unread', notificationController.markAsUnread);
 
 export { router as notificationRoutes };

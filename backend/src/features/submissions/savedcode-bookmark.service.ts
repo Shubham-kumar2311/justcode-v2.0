@@ -18,7 +18,10 @@ export class SavedCodeService {
   ): Promise<ISavedCode> {
     const saved = await SavedCode.findOneAndUpdate(
       { userId, problemId, language },
-      { code, userId, problemId, language },
+      { 
+        $set: { code },
+        $setOnInsert: { userId, problemId, language }
+      },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
     return saved;

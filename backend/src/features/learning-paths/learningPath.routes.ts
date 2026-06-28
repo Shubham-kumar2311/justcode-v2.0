@@ -30,7 +30,22 @@ export class LearningPathController {
 
   public createLearningPath = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const path = await LearningPath.create(req.body);
+      const payload = req.body;
+      
+      // Auto-generate slug if not provided
+      if (!payload.slug && payload.title) {
+        payload.slug = payload.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+      }
+      
+      // Auto-assign order to stages if not provided
+      if (payload.stages && Array.isArray(payload.stages)) {
+        payload.stages = payload.stages.map((stage: any, index: number) => ({
+          ...stage,
+          order: typeof stage.order === 'number' ? stage.order : index + 1
+        }));
+      }
+
+      const path = await LearningPath.create(payload);
       res.status(201).json({ success: true, data: path });
     } catch (error) {
       next(error);

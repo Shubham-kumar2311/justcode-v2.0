@@ -38,14 +38,20 @@ export class SubmissionService {
   /**
    * Get a single submission by ID. User can only fetch their own.
    */
-  public async getSubmissionById(submissionId: string, userId: string): Promise<ISubmission> {
+  public async getSubmissionById(submissionId: string, userId: string, withLogs = false): Promise<ISubmission> {
     if (!mongoose.Types.ObjectId.isValid(submissionId)) {
       throw new NotFoundError('Submission');
     }
-    const submission = await Submission.findOne({
+    const query = Submission.findOne({
       _id: submissionId,
       userId,
-    }).lean();
+    });
+    
+    if (withLogs) {
+      query.select('+executionLogs');
+    }
+    
+    const submission = await query.lean();
     if (!submission) {
       throw new NotFoundError('Submission');
     }
@@ -53,10 +59,10 @@ export class SubmissionService {
   }
 
   /**
-   * Get detailed submission result with per-testcase data.
+   * Get detailed submission result with per-testcase data and execution logs.
    */
   public async getSubmissionResult(submissionId: string, userId: string): Promise<ISubmission> {
-    return this.getSubmissionById(submissionId, userId);
+    return this.getSubmissionById(submissionId, userId, true);
   }
 
   /**
