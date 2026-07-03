@@ -1,5 +1,57 @@
 import mongoose, { Document, Model, Schema } from 'mongoose';
 
+// ─── Metadata Constants ────────────────────────────────────────────────────────
+
+export const PROBLEM_TYPES = [
+  'primitive',
+  'string',
+  'array',
+  'matrix',
+  'linked_list',
+  'binary_tree',
+  'nary_tree',
+  'graph',
+  'interval',
+  'random_pointer',
+  'design',
+  'custom',
+] as const;
+
+export const HELPER_NAMES = [
+  'ListNode',
+  'TreeNode',
+  'Node',
+  'RandomNode',
+  'Interval',
+] as const;
+
+export type ProblemType = (typeof PROBLEM_TYPES)[number];
+export type HelperName = (typeof HELPER_NAMES)[number];
+
+// ─── Metadata Interfaces ───────────────────────────────────────────────────────
+
+export interface IProblemParameter {
+  name: string;
+  type: string;
+}
+
+export interface IProblemMetadata {
+  metadataVersion: 1;
+  problemType: ProblemType;
+  functionName: string;
+  returnType: string;
+  parameters: IProblemParameter[];
+  requiredHelpers: HelperName[];
+  imports: {
+    java: string;
+    cpp: string;
+    python: string;
+    javascript: string;
+  };
+}
+
+// ─── Problem Interface ─────────────────────────────────────────────────────────
+
 export interface IProblem extends Document {
   _id: mongoose.Types.ObjectId;
   id: number;
@@ -27,9 +79,12 @@ export interface IProblem extends Document {
   likes: number;
   dislikes: number;
   status: 'published' | 'draft' | 'archived';
+  metadata?: IProblemMetadata;
   createdAt: Date;
   updatedAt: Date;
 }
+
+// ─── Mongoose Schema ───────────────────────────────────────────────────────────
 
 const problemSchema = new Schema<IProblem>(
   {
@@ -60,6 +115,36 @@ const problemSchema = new Schema<IProblem>(
     likes: { type: Number, default: 0, min: 0 },
     dislikes: { type: Number, default: 0, min: 0 },
     status: { type: String, enum: ['published', 'draft', 'archived'], default: 'draft' },
+
+    // ── Execution Metadata ─────────────────────────────────────────────────
+    metadata: {
+      metadataVersion: { type: Number, default: 1 },
+      problemType: {
+        type: String,
+        enum: PROBLEM_TYPES,
+      },
+      functionName: { type: String, trim: true },
+      returnType: { type: String, trim: true },
+      parameters: [
+        {
+          _id: false,
+          name: { type: String },
+          type: { type: String },
+        },
+      ],
+      requiredHelpers: [
+        {
+          type: String,
+          enum: HELPER_NAMES,
+        },
+      ],
+      imports: {
+        java: { type: String, default: '' },
+        cpp: { type: String, default: '' },
+        python: { type: String, default: '' },
+        javascript: { type: String, default: '' },
+      },
+    },
   },
   { timestamps: true }
 );

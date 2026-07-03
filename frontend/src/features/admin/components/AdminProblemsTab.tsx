@@ -53,10 +53,10 @@ export const AdminProblemsTab: React.FC = () => {
           <tbody>
             {data?.data?.map((problem: any) => (
               <tr key={problem._id} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                <td style={{ padding: '1rem', color: 'var(--text-muted)' }}>{problem.frontend_id}</td>
+                <td style={{ padding: '1rem', color: 'var(--text-muted)' }}>{problem.frontendId ?? problem.id ?? problem.frontend_id ?? '—'}</td>
                 <td style={{ padding: '1rem', fontWeight: 600 }}>
                   <Link to={`/problems/${problem._id}`} target="_blank" style={{ color: 'var(--text-primary)', textDecoration: 'none' }}>
-                    {problem.title}
+                    {(problem.frontendId ?? problem.id ?? problem.frontend_id) ? `${problem.frontendId ?? problem.id ?? problem.frontend_id}. ` : ''}{problem.title}
                   </Link>
                 </td>
                 <td style={{ padding: '1rem' }}>

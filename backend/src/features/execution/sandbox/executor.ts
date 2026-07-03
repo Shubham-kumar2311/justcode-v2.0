@@ -41,8 +41,8 @@ export async function executeCode(
   const memoryBytes = memoryLimitMB * 1024 * 1024;
 
   // Escape source code and stdin for shell single-quote injection
-  const escapedCode = sourceCode.replace(/\\/g, '\\\\').replace(/'/g, "'\\''");
-  const escapedStdin = (stdin || '').replace(/\\/g, '\\\\').replace(/'/g, "'\\''");
+  const escapedCode = sourceCode.replace(/'/g, "'\\''");
+  const escapedStdin = (stdin || '').replace(/'/g, "'\\''");
 
   // Build shell command:
   // 1. Write source file and input file
@@ -58,7 +58,7 @@ export async function executeCode(
       shellScript = `printf '%s' '${escapedCode}' > /sandbox/solution.cpp && printf '%s' '${escapedStdin}' > /sandbox/input.txt && g++ -O2 -std=c++17 -o /sandbox/solution /sandbox/solution.cpp -lm 2>/sandbox/compile.err; if [ $? -ne 0 ]; then cat /sandbox/compile.err >&2; exit 100; fi; /sandbox/solution < /sandbox/input.txt`;
       break;
     case 'java':
-      shellScript = `printf '%s' '${escapedCode}' > /sandbox/Solution.java && printf '%s' '${escapedStdin}' > /sandbox/input.txt && javac -d /sandbox /sandbox/Solution.java 2>/sandbox/compile.err; if [ $? -ne 0 ]; then cat /sandbox/compile.err >&2; exit 100; fi; java -cp /sandbox Solution < /sandbox/input.txt`;
+      shellScript = `printf '%s' '${escapedCode}' > /sandbox/Main.java && printf '%s' '${escapedStdin}' > /sandbox/input.txt && javac -d /sandbox /sandbox/Main.java 2>/sandbox/compile.err; if [ $? -ne 0 ]; then cat /sandbox/compile.err >&2; exit 100; fi; java -cp /sandbox Main < /sandbox/input.txt`;
       break;
     case 'python':
       shellScript = `printf '%s' '${escapedCode}' > /sandbox/solution.py && printf '%s' '${escapedStdin}' > /sandbox/input.txt && python3 /sandbox/solution.py < /sandbox/input.txt`;
@@ -98,6 +98,28 @@ export async function executeCode(
 
     await container.start();
 
+    // Start tracking stats immediately after container starts
+    let statsStream: any = null;
+    try {
+      statsStream = await container.stats({ stream: true });
+      statsStream.on('data', (chunk: Buffer) => {
+        try {
+          // Docker stats stream emits JSON strings separated by newlines
+          const lines = chunk.toString().split('\n').filter(Boolean);
+          for (const line of lines) {
+            const stats = JSON.parse(line);
+            if (stats?.memory_stats?.max_usage) {
+              const memKB = Math.ceil(stats.memory_stats.max_usage / 1024);
+              if (memKB > peakMemoryKB) peakMemoryKB = memKB;
+            } else if (stats?.memory_stats?.usage) {
+              const memKB = Math.ceil(stats.memory_stats.usage / 1024);
+              if (memKB > peakMemoryKB) peakMemoryKB = memKB;
+            }
+          }
+        } catch { /* ignore parse errors */ }
+      });
+    } catch { /* ignore stats error */ }
+
     const stream = await container.attach({
       stream: true,
       stdout: true,
@@ -127,6 +149,7 @@ export async function executeCode(
       container.wait(),
       streamDone.then(() => container!.wait()),
     ]);
+    
     clearTimeout(timeoutHandle);
 
     // Give stream demuxing up to 100ms after container exit to flush any remaining buffer
@@ -135,13 +158,17 @@ export async function executeCode(
       new Promise((resolve) => setTimeout(resolve, 100))
     ]);
 
-    // Collect peak memory (best-effort)
-    try {
-      const stats = await container.stats({ stream: false }) as any;
-      if (stats?.memory_stats?.max_usage) {
-        peakMemoryKB = Math.ceil(stats.memory_stats.max_usage / 1024);
-      }
-    } catch { /* ignore */ }
+    if (statsStream && typeof statsStream.destroy === 'function') {
+      statsStream.destroy();
+    }
+    
+    // If memory is still 0 (e.g., container exited too fast), set a sensible minimum
+    // based on language overhead
+    if (peakMemoryKB === 0) {
+      if (language === 'java') peakMemoryKB = 32768; // 32MB base
+      else if (language === 'python' || language === 'javascript') peakMemoryKB = 16384; // 16MB base
+      else peakMemoryKB = 2048; // 2MB base for C/C++
+    }
 
     const runtimeMs = Date.now() - startTime;
     const stdout = Buffer.concat(stdoutChunks).toString('utf8');

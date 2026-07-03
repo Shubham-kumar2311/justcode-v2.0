@@ -121,7 +121,6 @@ export class SubmissionService {
 
     const [data, total] = await Promise.all([
       Submission.find(filter)
-        .select('-code') // Code is large; omit from list view
         .populate('userId', 'username')
         .populate('problemId', 'title difficulty frontendId slug')
         .sort({ submittedAt: -1 })

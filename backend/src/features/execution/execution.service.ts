@@ -4,135 +4,214 @@ import { Judge0Provider } from './providers/judge0.provider';
 import { DockerProvider } from './providers/docker.provider';
 import { executionQueue } from './execution.queue';
 import { env } from '../../config/env';
-import { Problem } from '../problems/problem.model';
+import { Problem, IProblemMetadata } from '../problems/problem.model';
 import { Testcase } from '../problems/testcase.model';
 import { NotFoundError, AppError } from '../../shared/errors';
 import { LANGUAGE_MAP } from '../../shared/constants/languages';
 import { compareOutput } from './sandbox/comparator';
+import { composeSource } from './CodeComposer';
+import { serializeAllTestCases } from './generator/StdinSerializer';
+import { serializeExpectedOutput } from './generator/OutputSerializer';
+import { parseDriverOutput } from './generator/OutputParser';
+
+// ─── Result Types ─────────────────────────────────────────────────────────────
 
 export interface TestCaseResult {
-  input: string;
+  input: any;
   expectedOutput: string;
   actualOutput: string | null;
   passed: boolean;
   error: string | null;
 }
 
-function serializeInput(inputObj: any): string {
-  if (typeof inputObj !== 'object' || inputObj === null) return String(inputObj ?? '');
-  return Object.values(inputObj)
-    .map((val) => {
-      if (Array.isArray(val)) return val.join(' ');
-      return String(val);
-    })
-    .join('\n');
+export interface RunCodeResult {
+  testCaseResults: TestCaseResult[];
+  submissionStatus: string;
+  compilationError?: string | null;
+  runtimeMs?: number;
+  memoryKB?: number;
 }
 
-function serializeOutput(value: any): string {
-  if (value === null || value === undefined) return '';
-  if (Array.isArray(value)) return value.join(' ');
-  return String(value);
-}
+// ─── Execution Service ────────────────────────────────────────────────────────
 
 export class ExecutionService {
   private provider: ExecutionProvider;
 
   constructor() {
-    this.provider = env.EXECUTION_PROVIDER === 'judge0' ? new Judge0Provider() : new DockerProvider();
+    this.provider = env.EXECUTION_PROVIDER === 'judge0'
+      ? new Judge0Provider()
+      : new DockerProvider();
   }
 
   /**
-   * Executes code against all test cases for a problem in PARALLEL.
+   * Executes user code against all test cases for a problem.
+   *
+   * Optimised flow:
+   *  1. Fetch problem metadata + test cases (one DB read each).
+   *  2. Compose the full source file ONCE  (imports + helpers + userCode + driver).
+   *  3. Pack all test cases into ONE stdin string.
+   *  4. Spin up ONE Docker container → compile ONCE → run ONCE with all tests.
+   *  5. Split the stdout into per-test-case results.
+   *  6. Compare each result against the expected output.
+   *
+   * @param code       The user's Solution class/function (no main, no imports)
+   * @param language   One of: 'java' | 'cpp' | 'python' | 'javascript'
+   * @param problemId  MongoDB ObjectId of the problem
+   * @param mode       'run' uses sampleTests only; 'submit' uses all hidden tests
    */
-  public async runCode(code: string, language: string, problemId: string): Promise<{ testCaseResults: TestCaseResult[], submissionStatus: string }> {
+  public async runCode(
+    code: string,
+    language: string,
+    problemId: string,
+    mode: 'run' | 'submit' = 'run'
+  ): Promise<RunCodeResult> {
+
+    // ── 1. Provider availability check ────────────────────────────────────────
     const isAvailable = await this.provider.isAvailable();
     if (!isAvailable) {
       throw new AppError('Execution provider is not configured or unavailable', 503);
     }
 
-    const problem = await Problem.findById(problemId);
+    // ── 2. Fetch problem + metadata ───────────────────────────────────────────
+    const problem = await Problem.findById(problemId).lean();
     if (!problem) {
       throw new NotFoundError('Problem');
     }
 
+    const metadata = problem.metadata as IProblemMetadata | undefined;
+    if (!metadata) {
+      throw new AppError(
+        'This problem does not have execution metadata configured yet.',
+        422
+      );
+    }
+
+    // ── 3. Validate language ──────────────────────────────────────────────────
     const languageConfig = LANGUAGE_MAP[language];
     if (!languageConfig) {
       throw new AppError(`Unsupported language: ${language}`, 400);
     }
 
-    const testcaseDoc = await Testcase.findOne({ problemId: problem._id, isActive: true });
-    
-    let testCases: any[] = testcaseDoc?.sampleTests || [];
-    if (testCases.length === 0 && testcaseDoc?.hiddenTests && testcaseDoc.hiddenTests.length > 0) {
-      // Fall back to first 3 hidden testcases if no sample testcases are marked
-      testCases = testcaseDoc.hiddenTests.slice(0, 3);
+    // ── 4. Fetch test cases ───────────────────────────────────────────────────
+    const testcaseDoc = await Testcase.findOne({ problemId: problem._id, isActive: true }).lean();
+
+    let testCases: Array<{ input: any; output: any }> = [];
+
+    if (mode === 'submit') {
+      // Submit mode evaluates against ALL test cases (sample + hidden)
+      const samples = (testcaseDoc?.sampleTests ?? []) as any[];
+      const hiddens = (testcaseDoc?.hiddenTests ?? []) as any[];
+      testCases = [...samples, ...hiddens];
+    } else {
+      // 'run' mode: sample tests only (shown to the user)
+      testCases = (testcaseDoc?.sampleTests ?? []) as any[];
+      // Fall back to first 3 hidden tests when no sample tests are configured
+      if (testCases.length === 0) {
+        testCases = ((testcaseDoc?.hiddenTests ?? []) as any[]).slice(0, 3);
+      }
     }
 
     if (testCases.length === 0) {
       throw new AppError('No test cases found for this problem', 400);
     }
 
-    // Prepare execution jobs
-    const jobs = testCases.map((test) => {
-      const stdin = serializeInput(test.input);
-      const expectedOutput = serializeOutput(test.output);
-      const jobId = crypto.randomUUID();
+    // ── 5. Compose source ONCE ────────────────────────────────────────────────
+    // imports + helpers + userCode + stdin-loop driver
+    const fullSource = composeSource(metadata, code, language);
 
-      return {
-        job: {
-          id: jobId,
-          sourceCode: code,
-          languageId: languageConfig.id,
-          stdin,
-        },
-        expectedOutput,
-        originalInput: test.input, // Store original input for API response
-      };
-    });
+    // ── 6. Serialize ALL test cases into one stdin string ─────────────────────
+    // Format: T\n[case1 lines]\n[case2 lines]\n...
+    const stdin = serializeAllTestCases(testCases, metadata.parameters);
 
-    // Run all test cases in parallel
-    const executionPromises = jobs.map((jobData) => 
-      executionQueue.enqueue(jobData.job, this.provider)
-        .then(result => ({ ...jobData, result, success: true }))
-        .catch(error => ({ ...jobData, error: error.message, success: false }))
+    // ── 7. Pre-compute expected output per test case ──────────────────────────
+    const expectedOutputs = testCases.map((tc) =>
+      serializeExpectedOutput(tc.output, metadata.returnType, language)
     );
 
-    const settledResults = await Promise.all(executionPromises);
+    // ── 8. Run ONE job (one container, one compilation) ───────────────────────
+    const jobId = crypto.randomUUID();
+    const job: ExecutionRequest = {
+      sourceCode: fullSource,
+      languageId: languageConfig.id,
+      stdin,
+    };
+    
+    let executionResult: ExecutionResult;
+    try {
+      executionResult = await executionQueue.enqueue({ id: jobId, ...job }, this.provider);
+    } catch (err: any) {
+      // Provider-level failure (Docker not running, etc.)
+      throw new AppError(`Execution provider error: ${err.message}`, 500);
+    }
 
-    const testCaseResults: TestCaseResult[] = settledResults.map((item: any) => {
-      if (!item.success) {
-        return {
-          input: item.originalInput,
-          expectedOutput: item.expectedOutput,
-          actualOutput: null,
-          passed: false,
-          error: item.error,
-        };
-      }
+    // ── 9. Handle compilation error early ────────────────────────────────────
+    if (executionResult.statusId === 6 || executionResult.compileOutput) {
+      const compilationError =
+        executionResult.compileOutput?.trim() ??
+        executionResult.stderr?.trim() ??
+        'Compilation failed';
 
-      const { result } = item;
-      const actualOutput = result.stdout ? result.stdout.trim() : null;
-      const passed = actualOutput !== null && compareOutput(item.expectedOutput, actualOutput);
-
-      // Prioritize error sources
-      const error = result.stderr ? result.stderr.trim() :
-                    result.compileOutput ? result.compileOutput.trim() :
-                    (result.statusId > 3 ? result.statusDescription : null); // Status > 3 are errors (Time Limit, Memory Limit, etc in Judge0)
+      const results: TestCaseResult[] = testCases.map((tc) => ({
+        input: tc.input,
+        expectedOutput: '',
+        actualOutput: null,
+        passed: false,
+        error: compilationError,
+      }));
 
       return {
-        input: item.originalInput,
-        expectedOutput: item.expectedOutput,
-        actualOutput,
+        testCaseResults: results,
+        submissionStatus: 'Compilation Error',
+        compilationError,
+        runtimeMs: executionResult.time ? Math.round(parseFloat(executionResult.time) * 1000) : 0,
+        memoryKB: executionResult.memory || 0,
+      };
+    }
+
+    // ── 10. Parse multi-test stdout into per-test results ─────────────────────
+    const actualOutputs = parseDriverOutput(
+      executionResult.stdout ?? '',
+      testCases.length
+    );
+
+    // ── 11. Compare each result ───────────────────────────────────────────────
+    const testCaseResults: TestCaseResult[] = testCases.map((tc, i) => {
+      const expected = expectedOutputs[i];
+      const actual = actualOutputs[i] ?? null;
+
+      // Determine the error string for this test case
+      // Runtime errors appear in stderr; for TLE/MLE the statusId signals it
+      const error = (() => {
+        if (executionResult.statusId === 5) return 'Time Limit Exceeded';
+        if (executionResult.statusId === 7 || executionResult.statusId === 8) return 'Memory Limit Exceeded';
+        if (executionResult.statusId >= 11 && executionResult.stderr?.trim()) {
+          return executionResult.stderr.trim();
+        }
+        return actual === null || actual === '' ? 'Runtime Error' : null;
+      })();
+
+      const passed = actual !== null &&
+        actual !== '' &&
+        compareOutput(expected, actual);
+
+      return {
+        input: tc.input,
+        expectedOutput: expected,
+        actualOutput: actual,
         passed,
         error,
       };
     });
 
-    const submissionStatus = testCaseResults.every(r => r.passed) ? 'Solved' : 'Attempted';
+    // ── 12. Overall submission status ─────────────────────────────────────────
+    const allPassed = testCaseResults.every((r) => r.passed);
+    const submissionStatus = allPassed ? 'Solved' : 'Attempted';
 
     return {
       testCaseResults,
       submissionStatus,
+      runtimeMs: executionResult.time ? Math.round(parseFloat(executionResult.time) * 1000) : 0,
+      memoryKB: executionResult.memory || 0,
     };
   }
 }

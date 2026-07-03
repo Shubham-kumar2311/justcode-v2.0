@@ -83,6 +83,14 @@ export class ProblemController {
       next(error);
     }
   };
+  public upsertMetadata = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const problem = await problemService.upsertMetadata(req.params.id, req.body);
+      res.status(200).json({ success: true, problem });
+    } catch (error) {
+      next(error);
+    }
+  };
 }
 
 export const problemController = new ProblemController();

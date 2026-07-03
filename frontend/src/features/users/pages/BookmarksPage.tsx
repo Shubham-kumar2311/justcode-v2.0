@@ -8,9 +8,11 @@ interface BookmarkItem {
   _id: string;
   problemId: {
     _id: string;
+    id?: number;
+    frontendId?: number;
     title: string;
     difficulty: string;
-    frontend_id: number;
+    frontend_id?: number;
     slug: string;
     topics?: string[];
   };
@@ -94,11 +96,11 @@ export const BookmarksPage: React.FC = () => {
                     onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                   >
                     <td style={{ padding: '0.75rem 1.5rem', color: 'var(--text-muted)', fontSize: '0.875rem' }}>
-                      {p.frontend_id}
+                      {p.frontendId ?? p.id ?? p.frontend_id ?? '—'}
                     </td>
                     <td style={{ padding: '0.75rem 1.5rem' }}>
                       <Link to={`/problems/${p._id}`} style={{ fontWeight: 500 }}>
-                        {p.title}
+                        {(p.frontendId ?? p.id ?? p.frontend_id) ? `${p.frontendId ?? p.id ?? p.frontend_id}. ` : ''}{p.title}
                       </Link>
                     </td>
                     <td style={{ padding: '0.75rem 1rem' }}>

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { problemController } from './problem.controller';
 import { validate } from '../../middleware/validate.middleware';
-import { problemListQuerySchema } from './problem.validation';
+import { problemListQuerySchema, problemMetadataSchema } from './problem.validation';
 import { objectIdParamSchema } from '../../shared/validators/objectId.validator';
 import { authMiddleware } from '../../middleware/auth.middleware';
 import { requireAuth } from '../../middleware/requireAuth.middleware';
@@ -34,6 +34,16 @@ router.delete('/:id', requireAuth, requirePermission(Permission.MANAGE_PROBLEMS)
 router.post('/:id/testcases', requireAuth, requirePermission(Permission.MANAGE_PROBLEMS), validate(objectIdParamSchema, 'params'), problemController.createTestcase);
 router.put('/:id/testcases/:testcaseId', requireAuth, requirePermission(Permission.MANAGE_PROBLEMS), problemController.updateTestcase);
 router.delete('/:id/testcases/:testcaseId', requireAuth, requirePermission(Permission.MANAGE_PROBLEMS), problemController.deleteTestcase);
+
+// Admin Route — Execution Metadata
+router.put(
+  '/:id/metadata',
+  requireAuth,
+  requirePermission(Permission.MANAGE_PROBLEMS),
+  validate(objectIdParamSchema, 'params'),
+  validate(problemMetadataSchema, 'body'),
+  problemController.upsertMetadata
+);
 
 // DISCUSSIONS
 router.get('/:problemId/discussions', discussionController.getProblemDiscussions);

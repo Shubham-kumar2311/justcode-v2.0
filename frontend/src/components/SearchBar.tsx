@@ -7,6 +7,8 @@ interface AutocompleteItem {
   type: 'problem' | 'topic' | 'company';
   label: string;
   value: string;
+  id?: number;
+  frontendId?: number;
   frontend_id?: number;
   difficulty?: string;
   problemId?: string;
@@ -224,7 +226,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             >
               <span style={{ color: 'var(--text-muted)' }}>{typeIcon(item.type)}</span>
               <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {item.label}
+                {(item.type === 'problem' && (item.frontendId ?? item.id ?? item.frontend_id)) ? `${item.frontendId ?? item.id ?? item.frontend_id}. ` : ''}{item.label}
               </span>
               {item.type === 'problem' && item.difficulty && (
                 <span style={{ fontSize: '0.7rem', color: difficultyColor(item.difficulty), flexShrink: 0 }}>

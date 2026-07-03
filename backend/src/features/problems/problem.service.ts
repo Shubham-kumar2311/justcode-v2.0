@@ -1,7 +1,7 @@
 import { Problem, IProblem } from './problem.model';
 import { Testcase } from './testcase.model';
 import { NotFoundError } from '../../shared/errors';
-import { ProblemListQuery } from './problem.validation';
+import { ProblemListQuery, ProblemMetadataInput } from './problem.validation';
 import { PaginatedResponse } from '../../shared/validators/pagination.validator';
 import { Cache } from '../../utils/cache';
 
@@ -215,6 +215,31 @@ export class ProblemService {
     await testcaseDoc.save();
     await this.invalidateProblemCache(problemId);
     return testcaseDoc;
+  }
+
+  /**
+   * Upserts execution metadata on an existing problem.
+   *
+   * - Stores the 8-field metadata sub-document.
+   * - Merges codeSnippets into the problem's existing Map (overwrites per-language).
+   * - Invalidates the problem cache so the next read gets fresh data.
+   */
+  public async upsertMetadata(problemId: string, payload: ProblemMetadataInput) {
+    const problem = await Problem.findById(problemId);
+    if (!problem) throw new NotFoundError('Problem');
+
+    // Store the metadata sub-document (exclude codeSnippets — stored separately)
+    const { codeSnippets, ...metadataFields } = payload;
+    problem.metadata = metadataFields as any;
+
+    // Merge codeSnippets into the existing Map
+    for (const [lang, snippet] of Object.entries(codeSnippets)) {
+      if (snippet) problem.codeSnippets.set(lang, snippet);
+    }
+
+    await problem.save();
+    await this.invalidateProblemCache(problemId);
+    return problem;
   }
 }
 

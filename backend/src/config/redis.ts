@@ -7,6 +7,10 @@ export const redisClient = new Redis(env.REDIS_URL, {
   maxRetriesPerRequest: null, // Required by BullMQ
 });
 
+export const redisSubscriber = new Redis(env.REDIS_URL, {
+  lazyConnect: true,
+});
+
 redisClient.on('connect', () => {
   logger.info('Redis connected successfully');
 });

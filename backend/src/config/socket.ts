@@ -65,6 +65,23 @@ export function initSocketIO(httpServer: HttpServer): SocketIOServer {
   });
 
   logger.info('Socket.IO server initialized');
+
+  const { redisSubscriber } = require('./redis');
+  redisSubscriber.subscribe('socket:emit').catch((e: any) => {
+    logger.error('Failed to subscribe to socket:emit channel', e);
+  });
+  
+  redisSubscriber.on('message', (channel: string, message: string) => {
+    if (channel === 'socket:emit') {
+      try {
+        const { room, event, data } = JSON.parse(message);
+        io?.to(room).emit(event, data);
+      } catch (e) {
+        logger.error('Failed to process socket:emit message', e);
+      }
+    }
+  });
+
   return io;
 }
 

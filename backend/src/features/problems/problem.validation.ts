@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { paginationSchema } from '../../shared/validators/pagination.validator';
+import { PROBLEM_TYPES, HELPER_NAMES } from './problem.model';
+
+// ─── Problem List Query ────────────────────────────────────────────────────────
 
 export const problemListQuerySchema = paginationSchema.extend({
   difficulty: z.enum(['Easy', 'Medium', 'Hard']).optional(),
@@ -13,7 +16,8 @@ export const problemListQuerySchema = paginationSchema.extend({
 
 export type ProblemListQuery = z.infer<typeof problemListQuerySchema>;
 
-// Full Problem Validation Schema (for create/update in admin panel eventually)
+// ─── Problem Core Schema (create / update) ─────────────────────────────────────
+
 export const problemCoreSchema = z.object({
   id: z.number().int(),
   frontendId: z.number().int(),
@@ -46,3 +50,30 @@ export const problemCoreSchema = z.object({
 
 export const createProblemSchema = problemCoreSchema;
 export const updateProblemSchema = problemCoreSchema.partial();
+
+// ─── Metadata Schema ───────────────────────────────────────────────────────────
+
+const langStringsSchema = z.object({
+  java: z.string(),
+  cpp: z.string(),
+  python: z.string(),
+  javascript: z.string(),
+});
+
+export const problemMetadataSchema = z.object({
+  metadataVersion: z.literal(1),
+  problemType: z.enum(PROBLEM_TYPES),
+  functionName: z.string().min(1, 'functionName is required'),
+  returnType: z.string().min(1, 'returnType is required'),
+  parameters: z.array(
+    z.object({
+      name: z.string().min(1),
+      type: z.string().min(1),
+    })
+  ),
+  requiredHelpers: z.array(z.enum(HELPER_NAMES)),
+  imports: langStringsSchema,
+  codeSnippets: langStringsSchema,
+});
+
+export type ProblemMetadataInput = z.infer<typeof problemMetadataSchema>;

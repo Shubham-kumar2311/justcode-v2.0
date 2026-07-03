@@ -7,8 +7,9 @@ import { ProblemDescription } from '../components/ProblemDescription';
 import { CodeEditor } from '../components/CodeEditor';
 import { Terminal } from '../components/Terminal';
 import { Stopwatch } from '../components/Stopwatch';
-import { Play, Send, Bookmark, BookmarkCheck, RotateCcw } from 'lucide-react';
+import { Play, Send, Bookmark, BookmarkCheck, RotateCcw, FileText, MessageSquare, History } from 'lucide-react';
 import { DiscussionsTab } from '../components/DiscussionsTab';
+import { SubmissionsTab } from '../components/SubmissionsTab';
 import { useSubmissionSocket, type SubmissionStatus } from '../../../hooks/useSubmissionSocket';
 import { ErrorBoundary } from '../../../components/ErrorBoundary';
 
@@ -280,18 +281,20 @@ export const ProblemDetailPage: React.FC = () => {
         {/* Left Panel: Description */}
       <div style={{ width: '40%', borderRight: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', background: 'var(--bg-primary)' }}>
         <div className="tab-bar">
-          <button className={`tab-btn ${activeTab === 'description' ? 'active' : ''}`} onClick={() => setActiveTab('description')}>Description</button>
-          <button className={`tab-btn ${activeTab === 'discussions' ? 'active' : ''}`} onClick={() => setActiveTab('discussions')}>Discussions</button>
-          <button className={`tab-btn ${activeTab === 'submissions' ? 'active' : ''}`} onClick={() => setActiveTab('submissions')}>Submissions</button>
+          <button className={`tab-btn ${activeTab === 'description' ? 'active' : ''}`} onClick={() => setActiveTab('description')}>
+            <FileText size={16} /> Description
+          </button>
+          <button className={`tab-btn ${activeTab === 'discussions' ? 'active' : ''}`} onClick={() => setActiveTab('discussions')}>
+            <MessageSquare size={16} /> Discussions
+          </button>
+          <button className={`tab-btn ${activeTab === 'submissions' ? 'active' : ''}`} onClick={() => setActiveTab('submissions')}>
+            <History size={16} /> Submissions
+          </button>
         </div>
-        <div className="pane-content" style={{ overflowY: 'auto' }}>
+        <div className="pane-content" style={{ overflowY: 'auto', flex: 1 }}>
           {activeTab === 'description' && problem && <ProblemDescription problem={problem} />}
           {activeTab === 'discussions' && problem && <DiscussionsTab problemId={problem._id} />}
-          {activeTab === 'submissions' && (
-            <div style={{ padding: '1rem', color: 'var(--text-secondary)' }}>
-              Submission history will be displayed here.
-            </div>
-          )}
+          {activeTab === 'submissions' && problem && <SubmissionsTab problemId={problem._id} />}
         </div>
       </div>
 

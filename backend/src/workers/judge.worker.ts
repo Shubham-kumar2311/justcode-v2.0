@@ -53,24 +53,26 @@ async function processSubmission(job: Job): Promise<void> {
 
   const emitStatus = (status: SubmissionStatus, extra?: object) => {
     try {
-      const io = getIO();
-      io.to(`user:${submission.userId.toString()}`).emit('submission:status_update', {
-        submissionId,
-        status,
-        ...extra,
-      });
-    } catch {
-      // Socket.IO may not be initialized in test environments
+      const { redisClient } = require('../config/redis');
+      redisClient.publish('socket:emit', JSON.stringify({
+        room: `user:${submission.userId.toString()}`,
+        event: 'submission:status_update',
+        data: {
+          submissionId,
+          status,
+          ...extra,
+        }
+      }));
+    } catch (e) {
+      logger.error('Failed to publish socket emit', e);
     }
   };
 
   try {
-    // Update status to COMPILING
     submission.status = 'COMPILING';
     await submission.save();
     emitStatus('COMPILING');
 
-    // Fetch testcases
     const testcaseDoc = await Testcase.findOne({
       problemId: submission.problemId,
       isActive: true,
@@ -86,111 +88,64 @@ async function processSubmission(job: Job): Promise<void> {
       return;
     }
 
-    // Update status to RUNNING
     submission.status = 'RUNNING';
     await submission.save();
     emitStatus('RUNNING');
 
-    // Execute against each testcase
-    const testcaseVerdicts: TestcaseVerdict[] = [];
-    let compilationOutput: string | null = null;
-    let compilationFailed = false;
-    let firstExecutionFailed = false;
+    // Use executionService to multiplex the test cases in O(1) container spawns
+    const { executionService } = require('../features/execution/execution.service');
+    const result = await executionService.runCode(
+      submission.code,
+      submission.language,
+      submission.problemId.toString(),
+      'submit'
+    );
 
-    for (let i = 0; i < testcases.length; i++) {
-      const tc = testcases[i];
-
-      try {
-        const stdin = serializeInput(tc.input);
-        const expectedOutputStr = serializeOutput(tc.output);
-
-        const result = await executeCode(
-          submission.language,
-          submission.code,
-          stdin,
-          TIME_LIMIT_MS,
-          MEMORY_LIMIT_MB
-        );
-
-        // Check for compilation error (exit code 100 from executor)
-        if (result.exitCode === 100 && !compilationFailed) {
-          compilationFailed = true;
-          compilationOutput = result.stderr || 'Compilation failed';
-        }
-
-        const passed = result.exitCode === 0 && compareOutput(expectedOutputStr, result.stdout);
-
-        const tcVerdict = getTestcaseVerdict({
-          passed,
-          timedOut: result.timedOut,
-          exitCode: result.exitCode,
-          memoryKB: result.memoryKB,
-          memoryLimitKB: MEMORY_LIMIT_KB,
-          stderr: result.stderr,
-        });
-
-        testcaseVerdicts.push({
-          index: i,
-          passed,
-          verdict: tcVerdict,
-          stdout: result.stdout,
-          stderr: result.stderr,
-          expectedOutput: expectedOutputStr,
-          runtimeMs: result.runtimeMs,
-          memoryKB: result.memoryKB,
-        });
-
-        // Stop early on compilation error
-        if (compilationFailed) break;
-
-      } catch (err: any) {
-        logger.error(`Testcase ${i} execution error for submission ${submissionId}`, err);
-        testcaseVerdicts.push({
-          index: i,
-          passed: false,
-          verdict: 'INTERNAL_ERROR',
-          stdout: '',
-          stderr: err.message || 'Internal error',
-          expectedOutput: serializeOutput(tc.output),
-          runtimeMs: 0,
-          memoryKB: 0,
-        });
-        firstExecutionFailed = true;
-        break;
-      }
-    }
-
-    // Calculate overall verdict
     submission.status = 'JUDGING';
     await submission.save();
     emitStatus('JUDGING');
 
-    const overall = calculateOverallVerdict(testcaseVerdicts, compilationOutput, compilationFailed);
+    let verdict: SubmissionStatus = 'ACCEPTED';
+    
+    if (result.submissionStatus === 'Compilation Error') {
+      verdict = 'COMPILATION_ERROR';
+    } else {
+      const failedResult = result.testCaseResults.find((r: any) => !r.passed);
+      if (failedResult) {
+        if (failedResult.error === 'Time Limit Exceeded') verdict = 'TIME_LIMIT_EXCEEDED';
+        else if (failedResult.error === 'Memory Limit Exceeded') verdict = 'MEMORY_LIMIT_EXCEEDED';
+        else if (failedResult.error === 'Runtime Error' || (failedResult.error && failedResult.error.length > 0)) verdict = 'RUNTIME_ERROR';
+        else verdict = 'WRONG_ANSWER';
+      }
+    }
 
-    // Persist results
-    submission.status = overall.verdict;
-    submission.verdict = overall.verdict;
-    submission.runtime = overall.runtimeMs;
-    submission.memory = overall.memoryKB;
-    submission.compilationOutput = overall.compilationOutput;
-    submission.score = overall.score;
-    submission.totalTestcases = overall.totalTestcases;
-    submission.passedTestcases = overall.passedTestcases;
-    submission.testCaseResults = testcaseVerdicts.map((tv) => ({
-      index: tv.index,
-      input: testcases[tv.index]?.input ?? '',
-      expectedOutput: tv.expectedOutput,
-      actualOutput: tv.stdout || null,
-      passed: tv.passed,
-      error: tv.stderr || null,
-      runtimeMs: tv.runtimeMs,
-      memoryKB: tv.memoryKB,
+    const passedTestcases = result.testCaseResults.filter((r: any) => r.passed).length;
+    const totalTestcases = result.testCaseResults.length;
+    const score = totalTestcases > 0 ? Math.round((passedTestcases / totalTestcases) * 100) : 0;
+
+    submission.status = verdict;
+    submission.verdict = verdict;
+    submission.runtime = result.runtimeMs || 0;
+    submission.memory = result.memoryKB || 0;
+    submission.compilationOutput = result.compilationError || null;
+    submission.score = score;
+    submission.totalTestcases = totalTestcases;
+    submission.passedTestcases = passedTestcases;
+    
+    submission.testCaseResults = result.testCaseResults.map((r: any, idx: number) => ({
+      index: idx,
+      input: typeof r.input === 'string' ? r.input : JSON.stringify(r.input),
+      expectedOutput: r.expectedOutput,
+      actualOutput: r.actualOutput || null,
+      passed: r.passed,
+      error: r.error || null,
+      runtimeMs: result.runtimeMs || 0,
+      memoryKB: result.memoryKB || 0,
     }));
 
     await submission.save();
 
-    // Update user solved problems list and UserStats if ACCEPTED
-    if (overall.verdict === 'ACCEPTED') {
+    if (verdict === 'ACCEPTED') {
       const { User } = await import('../features/users/user.model');
       const { Problem } = await import('../features/problems/problem.model');
       
@@ -198,17 +153,14 @@ async function processSubmission(job: Job): Promise<void> {
       const problem = await Problem.findById(submission.problemId);
       
       if (user && problem) {
-        // UserStats Update via Service
         const { userStatsService } = await import('../features/users/userStats.service');
         await userStatsService.recordSolve(submission.userId, submission.problemId, problem.difficulty);
 
-        // Check for achievements asynchronously
         const { achievementService } = await import('../features/achievements/achievement.service');
         achievementService.checkAchievements(submission.userId.toString()).catch(err => {
           logger.error('Failed to check achievements', err);
         });
 
-        // Update global leaderboard
         const { leaderboardService } = await import('../features/leaderboard/leaderboard.service');
         leaderboardService.updateScore(submission.userId.toString(), 1).catch(err => {
           logger.error('Failed to update leaderboard', err);
@@ -216,17 +168,16 @@ async function processSubmission(job: Job): Promise<void> {
       }
     }
 
-    // Emit final result
-    emitStatus(overall.verdict, {
-      verdict: overall.verdict,
-      score: overall.score,
-      passedTestcases: overall.passedTestcases,
-      totalTestcases: overall.totalTestcases,
-      runtimeMs: overall.runtimeMs,
-      memoryKB: overall.memoryKB,
+    emitStatus(verdict, {
+      verdict: verdict,
+      score: score,
+      passedTestcases: passedTestcases,
+      totalTestcases: totalTestcases,
+      runtimeMs: result.runtimeMs || 0,
+      memoryKB: result.memoryKB || 0,
     });
 
-    logger.info(`Submission ${submissionId} judged: ${overall.verdict} (${overall.passedTestcases}/${overall.totalTestcases})`);
+    logger.info(`Submission ${submissionId} judged: ${verdict} (${passedTestcases}/${totalTestcases})`);
   } catch (err: any) {
     logger.error(`Fatal error processing submission ${submissionId}`, err);
     try {

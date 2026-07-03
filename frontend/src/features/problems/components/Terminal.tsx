@@ -95,13 +95,27 @@ export const Terminal: React.FC<Props> = ({ executionResult, isExecuting, code, 
                   <h4 style={{ color: executionResult.submissionStatus === 'Solved' || executionResult.status === 'ACCEPTED' || executionResult.submissionStatus === 'ACCEPTED' ? 'var(--success)' : 'var(--error)', marginBottom: '1rem', fontSize: '1rem' }}>
                     Status: {safeString(executionResult.submissionStatus || executionResult.status || 'Completed')}
                   </h4>
+                  
+                  {executionResult.totalTestcases !== undefined && (
+                    <div style={{ marginBottom: '1rem', color: 'var(--text-secondary)' }}>
+                      Testcases: <strong style={{ color: executionResult.passedTestcases === executionResult.totalTestcases ? 'var(--success)' : 'var(--warning)' }}>{executionResult.passedTestcases} / {executionResult.totalTestcases}</strong>
+                    </div>
+                  )}
+                  
+                  {(executionResult.runtimeMs !== undefined || executionResult.memoryKB !== undefined) && (
+                    <div style={{ marginBottom: '1rem', display: 'flex', gap: '1rem', color: 'var(--text-secondary)' }}>
+                      {executionResult.runtimeMs !== undefined && <span>Runtime: <strong>{executionResult.runtimeMs} ms</strong></span>}
+                      {executionResult.memoryKB !== undefined && <span>Memory: <strong>{(executionResult.memoryKB / 1024).toFixed(2)} MB</strong></span>}
+                    </div>
+                  )}
+
                   {executionResult.message || executionResult.error ? (
                     <div style={{ color: 'var(--error)', padding: '0.75rem', background: 'rgba(239, 68, 68, 0.1)', borderRadius: '6px' }}>
                       {safeString(executionResult.message || executionResult.error)}
                     </div>
                   ) : (
                     <div style={{ color: 'var(--text-secondary)' }}>
-                      <pre style={{ whiteSpace: 'pre-wrap' }}>{safeString(executionResult)}</pre>
+                      <pre style={{ whiteSpace: 'pre-wrap' }}>{safeString(executionResult.compilationOutput || executionResult.error || executionResult)}</pre>
                     </div>
                   )}
                 </div>
@@ -111,21 +125,45 @@ export const Terminal: React.FC<Props> = ({ executionResult, isExecuting, code, 
                     Status: {safeString(executionResult.submissionStatus || executionResult.status)}
                   </h4>
                   
-                  {executionResult.testCaseResults.map((tc: any, idx: number) => (
-                    <div key={idx} style={{ marginBottom: '1.5rem', padding: '1rem', background: 'var(--bg-surface)', borderRadius: '8px', borderLeft: `4px solid ${tc.passed ? 'var(--success)' : 'var(--error)'}` }}>
-                      <div style={{ fontWeight: 600, marginBottom: '0.5rem' }}>Test Case {idx + 1} {tc.passed ? '✅' : '❌'}</div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '0.5rem', color: 'var(--text-secondary)' }}>
-                        <div><strong>Input:</strong> <pre style={{ display: 'inline' }}>{safeString(tc.input)}</pre></div>
-                        <div><strong>Expected:</strong> <pre style={{ display: 'inline' }}>{safeString(tc.expectedOutput)}</pre></div>
-                        <div><strong>Actual:</strong> <pre style={{ display: 'inline', color: tc.passed ? 'inherit' : 'var(--error)' }}>{safeString(tc.actualOutput)}</pre></div>
-                        {tc.error && (
-                          <div style={{ color: 'var(--error)', marginTop: '0.5rem', padding: '0.5rem', background: 'rgba(239, 68, 68, 0.1)', borderRadius: '4px' }}>
-                            <strong>Error:</strong> <pre style={{ whiteSpace: 'pre-wrap' }}>{safeString(tc.error)}</pre>
+                  {(() => {
+                    const passedCount = executionResult.testCaseResults.filter((tc: any) => tc.passed).length;
+                    const totalCount = executionResult.testCaseResults.length;
+                    let displayCases = executionResult.testCaseResults;
+                    
+                    if (displayCases.length > 5) {
+                      const failedCases = displayCases.filter((tc: any) => !tc.passed);
+                      if (failedCases.length > 0) {
+                        displayCases = failedCases.slice(0, 3);
+                      } else {
+                        displayCases = displayCases.slice(0, 3);
+                      }
+                    }
+                    
+                    return (
+                      <>
+                        <div style={{ marginBottom: '1.5rem', color: 'var(--text-secondary)' }}>
+                          Testcases Passed: <strong style={{ color: passedCount === totalCount ? 'var(--success)' : 'var(--warning)' }}>{passedCount} / {totalCount}</strong>
+                          {executionResult.testCaseResults.length > 5 && <span style={{ marginLeft: '0.5rem', fontSize: '0.8rem' }}>(Showing preview)</span>}
+                        </div>
+                        
+                        {displayCases.map((tc: any, idx: number) => (
+                          <div key={idx} style={{ marginBottom: '1.5rem', padding: '1rem', background: 'var(--bg-surface)', borderRadius: '8px', borderLeft: `4px solid ${tc.passed ? 'var(--success)' : 'var(--error)'}` }}>
+                            <div style={{ fontWeight: 600, marginBottom: '0.5rem' }}>Test Case {idx + 1} {tc.passed ? '✅' : '❌'}</div>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '0.5rem', color: 'var(--text-secondary)' }}>
+                              <div><strong>Input:</strong> <pre style={{ display: 'inline' }}>{safeString(tc.input)}</pre></div>
+                              <div><strong>Expected:</strong> <pre style={{ display: 'inline' }}>{safeString(tc.expectedOutput)}</pre></div>
+                              <div><strong>Actual:</strong> <pre style={{ display: 'inline', color: tc.passed ? 'inherit' : 'var(--error)' }}>{safeString(tc.actualOutput)}</pre></div>
+                              {tc.error && (
+                                <div style={{ color: 'var(--error)', marginTop: '0.5rem', padding: '0.5rem', background: 'rgba(239, 68, 68, 0.1)', borderRadius: '4px' }}>
+                                  <strong>Error:</strong> <pre style={{ whiteSpace: 'pre-wrap' }}>{safeString(tc.error)}</pre>
+                                </div>
+                              )}
+                            </div>
                           </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
+                        ))}
+                      </>
+                    );
+                  })()}
                 </div>
               )}
             </div>

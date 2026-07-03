@@ -2,6 +2,9 @@ import React, { useMemo } from 'react';
 import DOMPurify from 'dompurify';
 
 interface Problem {
+  id?: number;
+  frontendId?: number;
+  frontend_id?: number;
   title: string;
   difficulty: 'Easy' | 'Medium' | 'Hard';
   description: string;
@@ -45,13 +48,42 @@ function parseExample(ex: any) {
   return { input, output, explanation };
 }
 
+function formatAlgorithmicText(text: string): string {
+  if (!text) return '';
+  let str = text;
+
+  // 1. Explicit caret notation a^b -> a<sup>b</sup>
+  str = str.replace(/([a-zA-Z0-9_-]+)\s*\^\s*(-?[a-zA-Z0-9_-]+)/g, '$1<sup>$2</sup>');
+
+  // 2. Common LeetCode power of 10 flattened exponents (104, 105, 106... 1018, -109, etc.)
+  str = str.replace(/\b(-?10)([4-9]|1[0-8])\b/g, '$1<sup>$2</sup>');
+  str = str.replace(/\b(-?10)-([1-9]|1[0-8])\b/g, '$1<sup>-$2</sup>');
+
+  // 3. Powers of 2 (e.g., 231 -> 2^31, 232 -> 2^32, 263 -> 2^63)
+  str = str.replace(/\b(-?2)(31|32|63|64)\b/g, '$1<sup>$2</sup>');
+
+  // 4. Big-O notation with flattened exponents (O(n2), O(n3), O(2n))
+  str = str.replace(/\bO\(([a-zA-Z]+)2\)/gi, 'O($1<sup>2</sup>)');
+  str = str.replace(/\bO\(([a-zA-Z]+)3\)/gi, 'O($1<sup>3</sup>)');
+  str = str.replace(/\bO\(2([a-zA-Z]+)\)/gi, 'O(2<sup>$1</sup>)');
+
+  // 5. Common LeetCode index/variable subscripts (starti, endi, numsi, vali, etc.)
+  str = str.replace(/\b(start|end|nums|val|ans|arr|row|col|point|interval|node|edge|key|query|word|string|num|char|len|sum|count|index|pos|max|min|left|right|top|bottom)([ijk])\b/gi, '$1<sub>$2</sub>');
+
+  // 6. Subscripts with underscores (e.g. start_i, nums_i, a_i, x_i)
+  str = str.replace(/\b([a-zA-Z]+)_([ijk0-9]+)\b/g, '$1<sub>$2</sub>');
+
+  return str;
+}
+
 export const ProblemDescription: React.FC<Props> = ({ problem }) => {
   const sanitizedDescription = useMemo(() => {
     if (!problem.description) return '';
     let desc = problem.description;
     // Remove dangling Example / Constraints headers at the end of the description string
     desc = desc.replace(/(?:<[^>]+>|\s)*(?:Example\s*\d*:|Constraints:|Follow\s*up:?)(?:<[^>]+>|\s)*(?=(?:<[^>]+>|\s)*(?:Example\s*\d*:|Constraints:|Follow\s*up:?|$))/gmi, '');
-    return DOMPurify.sanitize(desc.trim(), { USE_PROFILES: { html: true } });
+    desc = formatAlgorithmicText(desc);
+    return DOMPurify.sanitize(desc.trim(), { USE_PROFILES: { html: true }, ADD_TAGS: ['sup', 'sub'] });
   }, [problem.description]);
 
   const getDifficultyColor = (diff: string) => {
@@ -65,7 +97,9 @@ export const ProblemDescription: React.FC<Props> = ({ problem }) => {
 
   return (
     <div style={{ padding: '1.5rem', overflowY: 'auto', height: '100%', color: 'var(--text-primary)' }}>
-      <h1 style={{ fontSize: '1.5rem', marginBottom: '0.5rem', color: 'var(--text-primary)' }}>{problem.title}</h1>
+      <h1 style={{ fontSize: '1.5rem', marginBottom: '0.5rem', color: 'var(--text-primary)' }}>
+        {(problem.frontendId ?? problem.id ?? problem.frontend_id) ? `${problem.frontendId ?? problem.id ?? problem.frontend_id}. ` : ''}{problem.title}
+      </h1>
       <div style={{ 
         display: 'inline-block', 
         padding: '0.25rem 0.75rem', 
@@ -96,7 +130,10 @@ export const ProblemDescription: React.FC<Props> = ({ problem }) => {
                     Example {ex.exampleNum || idx + 1}:
                   </div>
                   {parsed.raw ? (
-                    <pre style={{ margin: 0, fontFamily: 'var(--font-mono)', fontSize: '0.875rem', whiteSpace: 'pre-wrap', color: 'var(--text-primary)' }}>{parsed.raw}</pre>
+                    <pre
+                      style={{ margin: 0, fontFamily: 'var(--font-mono)', fontSize: '0.875rem', whiteSpace: 'pre-wrap', color: 'var(--text-primary)' }}
+                      dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(formatAlgorithmicText(parsed.raw), { ADD_TAGS: ['sup', 'sub'] }) }}
+                    />
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                       {parsed.input && (
@@ -114,7 +151,10 @@ export const ProblemDescription: React.FC<Props> = ({ problem }) => {
                       {parsed.explanation && (
                         <div style={{ marginTop: '0.2rem' }}>
                           <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>Explanation: </span>
-                          <span style={{ fontSize: '0.875rem', color: 'var(--text-primary)', lineHeight: 1.5 }}>{parsed.explanation}</span>
+                          <span
+                            style={{ fontSize: '0.875rem', color: 'var(--text-primary)', lineHeight: 1.5 }}
+                            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(formatAlgorithmicText(parsed.explanation), { ADD_TAGS: ['sup', 'sub'] }) }}
+                          />
                         </div>
                       )}
                     </div>
@@ -140,11 +180,11 @@ export const ProblemDescription: React.FC<Props> = ({ problem }) => {
             {Array.isArray(problem.constraints) ? (
               problem.constraints.map((c: string, idx: number) => (
                 <li key={idx} style={{ lineHeight: 1.5 }}>
-                  <span dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(c) }} />
+                  <span dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(formatAlgorithmicText(c), { ADD_TAGS: ['sup', 'sub'] }) }} />
                 </li>
               ))
             ) : (
-              <li style={{ lineHeight: 1.5 }}>{String(problem.constraints || '')}</li>
+              <li style={{ lineHeight: 1.5 }} dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(formatAlgorithmicText(String(problem.constraints || '')), { ADD_TAGS: ['sup', 'sub'] }) }} />
             )}
           </ul>
         </>
@@ -157,7 +197,7 @@ export const ProblemDescription: React.FC<Props> = ({ problem }) => {
             {problem.hints.map((hint: string, idx: number) => (
               <details key={idx} style={{ background: 'var(--bg-secondary)', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid var(--border-color)', cursor: 'pointer' }}>
                 <summary style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.875rem' }}>Hint {idx + 1}</summary>
-                <div style={{ marginTop: '0.5rem', fontSize: '0.875rem', lineHeight: 1.5, color: 'var(--text-primary)' }} dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(hint) }} />
+                <div style={{ marginTop: '0.5rem', fontSize: '0.875rem', lineHeight: 1.5, color: 'var(--text-primary)' }} dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(formatAlgorithmicText(hint), { ADD_TAGS: ['sup', 'sub'] }) }} />
               </details>
             ))}
           </div>
@@ -169,7 +209,7 @@ export const ProblemDescription: React.FC<Props> = ({ problem }) => {
           <h3 style={{ fontSize: '1.125rem', marginBottom: '1rem', color: 'var(--text-primary)' }}>Follow Up</h3>
           <ul style={{ background: 'var(--bg-secondary)', padding: '1rem 1rem 1rem 2rem', borderRadius: '8px', border: '1px solid var(--border-color)', fontSize: '0.875rem', margin: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem', color: 'var(--text-primary)' }}>
             {problem.followUps.map((fu: string, idx: number) => (
-              <li key={idx} style={{ lineHeight: 1.5 }} dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(fu) }} />
+              <li key={idx} style={{ lineHeight: 1.5 }} dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(formatAlgorithmicText(fu), { ADD_TAGS: ['sup', 'sub'] }) }} />
             ))}
           </ul>
         </div>
