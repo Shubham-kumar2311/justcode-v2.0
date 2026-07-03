@@ -1,8 +1,30 @@
 import Docker from 'dockerode';
 import { Readable } from 'stream';
+import { execSync } from 'child_process';
 import { logger } from '../../../utils/logger';
 
-const docker = new Docker();
+function createDockerClient(): Docker {
+  const defaultClient = new Docker();
+  if (process.platform === 'win32') {
+    try {
+      const wslIp = execSync('wsl hostname -I', { encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] })
+        .trim()
+        .split(/\s+/)[0];
+      if (wslIp) {
+        const hostUrl = process.env.DOCKER_HOST || '';
+        if (!hostUrl || hostUrl.includes('127.0.0.1') || hostUrl.includes('localhost')) {
+          logger.info(`[Docker Sandbox] Windows detected. Connecting to Docker via WSL IP: ${wslIp}:2375`);
+          return new Docker({ host: wslIp, port: 2375 });
+        }
+      }
+    } catch (err: any) {
+      logger.warn(`[Docker Sandbox] Failed to resolve WSL IP: ${err?.message || err}`);
+    }
+  }
+  return defaultClient;
+}
+
+let docker = createDockerClient();
 
 export interface ContainerRunOptions {
   language: string;
@@ -88,7 +110,7 @@ export async function runInSandbox(options: ContainerRunOptions): Promise<Contai
         CpuQuota: 100000,                 // 1 CPU
         PidsLimit: 64,
         ReadonlyRootfs: true,
-        Tmpfs: { '/sandbox': 'rw,noexec,nosuid,size=64m' },
+        Tmpfs: { '/sandbox': 'rw,noexec,nosuid,size=64m,mode=1777' },
         CapDrop: ['ALL'],
         SecurityOpt: ['no-new-privileges'],
         NetworkMode: 'none',
@@ -190,7 +212,25 @@ export async function isDockerAvailable(): Promise<boolean> {
   try {
     await docker.ping();
     return true;
-  } catch {
+  } catch (err: any) {
+    logger.warn(`[Docker Sandbox] Initial Docker ping failed: ${err?.message || err}`);
+    if (process.platform === 'win32') {
+      try {
+        const wslIp = execSync('wsl hostname -I', { encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] })
+          .trim()
+          .split(/\s+/)[0];
+        if (wslIp) {
+          logger.info(`[Docker Sandbox] Retrying Docker ping with WSL IP: ${wslIp}:2375`);
+          const fallbackDocker = new Docker({ host: wslIp, port: 2375 });
+          await fallbackDocker.ping();
+          docker = fallbackDocker;
+          logger.info(`[Docker Sandbox] Connected to Docker in WSL successfully (${wslIp}:2375)`);
+          return true;
+        }
+      } catch (fallbackErr: any) {
+        logger.warn(`[Docker Sandbox] WSL fallback check also failed: ${fallbackErr?.message || fallbackErr}`);
+      }
+    }
     return false;
   }
 }

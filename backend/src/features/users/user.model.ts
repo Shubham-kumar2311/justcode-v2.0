@@ -5,6 +5,7 @@ export interface IUserSettings {
   editorFontSize: number;
   editorTabSize: number;
   emailNotifications: boolean;
+  defaultLanguage?: string;
 }
 
 export interface IUser extends Document {
@@ -49,6 +50,11 @@ const userSettingsSchema = new Schema<IUserSettings>(
     emailNotifications: {
       type: Boolean,
       default: true,
+    },
+    defaultLanguage: {
+      type: String,
+      enum: ['javascript', 'python', 'java', 'cpp', 'c'],
+      default: 'javascript',
     },
   },
   { _id: false }

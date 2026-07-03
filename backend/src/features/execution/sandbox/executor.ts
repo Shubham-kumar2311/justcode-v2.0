@@ -40,30 +40,31 @@ export async function executeCode(
   const runCmd = RUN_COMMANDS[language];
   const memoryBytes = memoryLimitMB * 1024 * 1024;
 
-  // Escape source code for shell single-quote injection
+  // Escape source code and stdin for shell single-quote injection
   const escapedCode = sourceCode.replace(/\\/g, '\\\\').replace(/'/g, "'\\''");
+  const escapedStdin = (stdin || '').replace(/\\/g, '\\\\').replace(/'/g, "'\\''");
 
   // Build shell command:
-  // 1. Write source file
+  // 1. Write source file and input file
   // 2. Compile (if needed) — if compile fails, exit with code 100 (special)
-  // 3. Run with piped stdin
+  // 3. Run with stdin redirected from input file
   let shellScript: string;
 
   switch (language) {
     case 'c':
-      shellScript = `printf '%s' '${escapedCode}' > /sandbox/solution.c && gcc -O2 -o /sandbox/solution /sandbox/solution.c -lm 2>/sandbox/compile.err; if [ $? -ne 0 ]; then cat /sandbox/compile.err >&2; exit 100; fi; echo "${encodeURIComponent(stdin)}" | python3 -c "import sys,urllib.parse; sys.stdout.write(urllib.parse.unquote(sys.stdin.read()))" | /sandbox/solution`;
+      shellScript = `printf '%s' '${escapedCode}' > /sandbox/solution.c && printf '%s' '${escapedStdin}' > /sandbox/input.txt && gcc -O2 -o /sandbox/solution /sandbox/solution.c -lm 2>/sandbox/compile.err; if [ $? -ne 0 ]; then cat /sandbox/compile.err >&2; exit 100; fi; /sandbox/solution < /sandbox/input.txt`;
       break;
     case 'cpp':
-      shellScript = `printf '%s' '${escapedCode}' > /sandbox/solution.cpp && g++ -O2 -std=c++17 -o /sandbox/solution /sandbox/solution.cpp -lm 2>/sandbox/compile.err; if [ $? -ne 0 ]; then cat /sandbox/compile.err >&2; exit 100; fi; echo "${encodeURIComponent(stdin)}" | python3 -c "import sys,urllib.parse; sys.stdout.write(urllib.parse.unquote(sys.stdin.read()))" | /sandbox/solution`;
+      shellScript = `printf '%s' '${escapedCode}' > /sandbox/solution.cpp && printf '%s' '${escapedStdin}' > /sandbox/input.txt && g++ -O2 -std=c++17 -o /sandbox/solution /sandbox/solution.cpp -lm 2>/sandbox/compile.err; if [ $? -ne 0 ]; then cat /sandbox/compile.err >&2; exit 100; fi; /sandbox/solution < /sandbox/input.txt`;
       break;
     case 'java':
-      shellScript = `printf '%s' '${escapedCode}' > /sandbox/Solution.java && javac -d /sandbox /sandbox/Solution.java 2>/sandbox/compile.err; if [ $? -ne 0 ]; then cat /sandbox/compile.err >&2; exit 100; fi; echo "${encodeURIComponent(stdin)}" | python3 -c "import sys,urllib.parse; sys.stdout.write(urllib.parse.unquote(sys.stdin.read()))" | java -cp /sandbox Solution`;
+      shellScript = `printf '%s' '${escapedCode}' > /sandbox/Solution.java && printf '%s' '${escapedStdin}' > /sandbox/input.txt && javac -d /sandbox /sandbox/Solution.java 2>/sandbox/compile.err; if [ $? -ne 0 ]; then cat /sandbox/compile.err >&2; exit 100; fi; java -cp /sandbox Solution < /sandbox/input.txt`;
       break;
     case 'python':
-      shellScript = `printf '%s' '${escapedCode}' > /sandbox/solution.py && echo "${encodeURIComponent(stdin)}" | python3 -c "import sys,urllib.parse; sys.stdout.write(urllib.parse.unquote(sys.stdin.read()))" | python3 /sandbox/solution.py`;
+      shellScript = `printf '%s' '${escapedCode}' > /sandbox/solution.py && printf '%s' '${escapedStdin}' > /sandbox/input.txt && python3 /sandbox/solution.py < /sandbox/input.txt`;
       break;
     case 'javascript':
-      shellScript = `printf '%s' '${escapedCode}' > /sandbox/solution.js && echo "${encodeURIComponent(stdin)}" | node -e "const d=require('fs').readFileSync('/dev/stdin','utf8'); process.stdout.write(decodeURIComponent(d))" | node /sandbox/solution.js`;
+      shellScript = `printf '%s' '${escapedCode}' > /sandbox/solution.js && printf '%s' '${escapedStdin}' > /sandbox/input.txt && node /sandbox/solution.js < /sandbox/input.txt`;
       break;
     default:
       throw new Error(`Unsupported language: ${language}`);
@@ -88,7 +89,7 @@ export async function executeCode(
         CpuQuota: 100000,           // 1 CPU
         PidsLimit: 64,
         ReadonlyRootfs: false,
-        Tmpfs: { '/sandbox': 'rw,nosuid,size=64m' },
+        Tmpfs: { '/sandbox': 'rw,nosuid,size=64m,mode=1777' },
         CapDrop: ['ALL'],
         SecurityOpt: ['no-new-privileges'],
         NetworkMode: 'none',
@@ -122,8 +123,17 @@ export async function executeCode(
       try { await container!.kill(); } catch { /* already exited */ }
     }, timeLimitMs);
 
-    const [waitResult] = await Promise.all([container.wait(), streamDone]);
+    const waitResult = await Promise.race([
+      container.wait(),
+      streamDone.then(() => container!.wait()),
+    ]);
     clearTimeout(timeoutHandle);
+
+    // Give stream demuxing up to 100ms after container exit to flush any remaining buffer
+    await Promise.race([
+      streamDone,
+      new Promise((resolve) => setTimeout(resolve, 100))
+    ]);
 
     // Collect peak memory (best-effort)
     try {

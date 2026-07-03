@@ -7,9 +7,22 @@ import { ProblemDescription } from '../components/ProblemDescription';
 import { CodeEditor } from '../components/CodeEditor';
 import { Terminal } from '../components/Terminal';
 import { Stopwatch } from '../components/Stopwatch';
-import { Play, Send, Bookmark, BookmarkCheck } from 'lucide-react';
+import { Play, Send, Bookmark, BookmarkCheck, RotateCcw } from 'lucide-react';
 import { DiscussionsTab } from '../components/DiscussionsTab';
 import { useSubmissionSocket, type SubmissionStatus } from '../../../hooks/useSubmissionSocket';
+import { ErrorBoundary } from '../../../components/ErrorBoundary';
+
+function getTemplateForLanguage(problem: any, lang: string): string {
+  if (!problem) return '// Write your code here\n';
+  const snippets = problem.codeSnippets || problem.code_snippets || {};
+  if (snippets[lang]) return snippets[lang];
+  if (lang === 'python' && snippets['python3']) return snippets['python3'];
+  if (lang === 'javascript' && snippets['js']) return snippets['js'];
+  if (lang === 'cpp' && snippets['c++']) return snippets['c++'];
+  if (lang === 'csharp' && snippets['cs']) return snippets['cs'];
+  if (lang === 'golang' && snippets['go']) return snippets['go'];
+  return '// Write your code here\n';
+}
 
 const TERMINAL_VERDICTS: SubmissionStatus[] = [
   'ACCEPTED', 'WRONG_ANSWER', 'TIME_LIMIT_EXCEEDED', 'MEMORY_LIMIT_EXCEEDED',
@@ -30,14 +43,25 @@ export const ProblemDetailPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'description' | 'submissions' | 'discussions'>('description');
 
   const [code, setCode] = useState('');
-  const [language, setLanguage] = useState('javascript');
+  const [language, setLanguage] = useState(() => {
+    try {
+      return localStorage.getItem('justcode_preferred_language') || 'javascript';
+    } catch {
+      return 'javascript';
+    }
+  });
   const [isExecuting, setIsExecuting] = useState(false);
   const [executionResult, setExecutionResult] = useState<any>(null);
   const [activeSubmissionId, setActiveSubmissionId] = useState<string | null>(null);
   const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [initialLoaded, setInitialLoaded] = useState(false);
 
   const autoSaveTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastSavedCodeRef = useRef<string>('');
+
+  useEffect(() => {
+    setInitialLoaded(false);
+  }, [id]);
 
   const { update: submissionUpdate, reset: resetSubmission } = useSubmissionSocket(activeSubmissionId);
 
@@ -81,23 +105,41 @@ export const ProblemDetailPage: React.FC = () => {
 
   // ─── Default code setup when problem loads ────────────────────────────────
   useEffect(() => {
-    if (!data?.problem) return;
-    // Priority: last submission code > saved draft > template
-    if (data.userStatus?.code && !code) {
-      setCode(data.userStatus.code);
-      setLanguage(data.userStatus.language || 'javascript');
-    } else if (!code) {
-      setCode('// Write your code here\n');
-    }
-  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!data?.problem || initialLoaded) return;
 
-  // ─── Restore from saved draft when query loads ────────────────────────────
-  useEffect(() => {
-    if (savedCodeData && savedCodeData.code && !data?.userStatus?.code) {
-      setCode(savedCodeData.code);
-      lastSavedCodeRef.current = savedCodeData.code;
+    const preferredLang = (() => {
+      try {
+        return localStorage.getItem('justcode_preferred_language') || (user as any)?.settings?.defaultLanguage || language || 'javascript';
+      } catch {
+        return (user as any)?.settings?.defaultLanguage || language || 'javascript';
+      }
+    })();
+
+    if (data.userStatus?.code) {
+      setCode(data.userStatus.code);
+      const initialLang = data.userStatus.language || preferredLang;
+      setLanguage(initialLang);
+      lastSavedCodeRef.current = data.userStatus.code;
+      setInitialLoaded(true);
+      return;
     }
-  }, [savedCodeData]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const isSavedCodeResolved = !user || savedCodeData !== undefined;
+    if (isSavedCodeResolved) {
+      if (preferredLang !== language) {
+        setLanguage(preferredLang);
+      }
+      if (savedCodeData?.code) {
+        setCode(savedCodeData.code);
+        lastSavedCodeRef.current = savedCodeData.code;
+      } else {
+        const tmpl = getTemplateForLanguage(data.problem, preferredLang);
+        setCode(tmpl);
+        lastSavedCodeRef.current = tmpl;
+      }
+      setInitialLoaded(true);
+    }
+  }, [data, savedCodeData, initialLoaded, user, language]);
 
   // ─── Auto-save code every 30 seconds ──────────────────────────────────────
   const saveCode = useCallback(async () => {
@@ -122,12 +164,41 @@ export const ProblemDetailPage: React.FC = () => {
     };
   }, [saveCode, user]);
 
-  // Also save when language changes (switching language = new draft slot)
-  useEffect(() => {
-    if (user && id && code && code !== '// Write your code here\n') {
-      saveCode();
+  const handleLanguageChange = async (newLang: string) => {
+    if (user && id && code && code !== getTemplateForLanguage(data?.problem, language)) {
+      try {
+        api.post('/saved-code', { problemId: id, language, code });
+      } catch {}
     }
-  }, [language]); // eslint-disable-line react-hooks/exhaustive-deps
+    try {
+      localStorage.setItem('justcode_preferred_language', newLang);
+    } catch {}
+    setLanguage(newLang);
+    if (!data?.problem) return;
+
+    if (!user) {
+      const tmpl = getTemplateForLanguage(data.problem, newLang);
+      setCode(tmpl);
+      lastSavedCodeRef.current = tmpl;
+      return;
+    }
+
+    try {
+      const res = await api.get(`/saved-code/${id}`, { params: { language: newLang } });
+      if (res.data?.savedCode?.code) {
+        setCode(res.data.savedCode.code);
+        lastSavedCodeRef.current = res.data.savedCode.code;
+      } else {
+        const tmpl = getTemplateForLanguage(data.problem, newLang);
+        setCode(tmpl);
+        lastSavedCodeRef.current = tmpl;
+      }
+    } catch {
+      const tmpl = getTemplateForLanguage(data.problem, newLang);
+      setCode(tmpl);
+      lastSavedCodeRef.current = tmpl;
+    }
+  };
 
   // ─── Real-time submission updates ─────────────────────────────────────────
   useEffect(() => {
@@ -203,9 +274,10 @@ export const ProblemDetailPage: React.FC = () => {
   const problem = data.problem;
 
   return (
-    <div style={{ display: 'flex', height: 'calc(100vh - 64px)', overflow: 'hidden' }}>
-      
-      {/* Left Panel: Description */}
+    <ErrorBoundary>
+      <div style={{ display: 'flex', height: 'calc(100vh - 64px)', overflow: 'hidden' }}>
+        
+        {/* Left Panel: Description */}
       <div style={{ width: '40%', borderRight: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', background: 'var(--bg-primary)' }}>
         <div className="tab-bar">
           <button className={`tab-btn ${activeTab === 'description' ? 'active' : ''}`} onClick={() => setActiveTab('description')}>Description</button>
@@ -231,15 +303,34 @@ export const ProblemDetailPage: React.FC = () => {
           <div className="flex-center" style={{ gap: '1rem' }}>
             <select 
               value={language} 
-              onChange={(e) => setLanguage(e.target.value)}
-              style={{ padding: '0.5rem', background: 'var(--bg-secondary)', width: 'auto' }}
+              onChange={(e) => handleLanguageChange(e.target.value)}
+              style={{ padding: '0.5rem', background: 'var(--bg-secondary)', width: 'auto', borderRadius: '6px', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }}
             >
               <option value="javascript">JavaScript</option>
+              <option value="typescript">TypeScript</option>
               <option value="python">Python</option>
               <option value="java">Java</option>
               <option value="cpp">C++</option>
               <option value="c">C</option>
+              <option value="csharp">C#</option>
+              <option value="golang">Go</option>
+              <option value="rust">Rust</option>
             </select>
+            
+            <button
+              onClick={() => {
+                if (window.confirm('Reset code to default template? Your current edits will be lost.')) {
+                  const tmpl = getTemplateForLanguage(data?.problem, language);
+                  setCode(tmpl);
+                  lastSavedCodeRef.current = tmpl;
+                }
+              }}
+              className="btn btn-secondary"
+              style={{ padding: '0.4rem 0.6rem', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}
+              title="Reset code to default problem template"
+            >
+              <RotateCcw size={14} /> Reset
+            </button>
             
             <Stopwatch />
 
@@ -311,6 +402,7 @@ export const ProblemDetailPage: React.FC = () => {
         </div>
       </div>
     </div>
+    </ErrorBoundary>
   );
 };
 

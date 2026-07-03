@@ -73,7 +73,4 @@ const userStatsSchema = new Schema<IUserStats>(
   { timestamps: true }
 );
 
-// Index on userId for fast lookups
-userStatsSchema.index({ userId: 1 });
-
 export const UserStats: Model<IUserStats> = mongoose.model<IUserStats>('UserStats', userStatsSchema);

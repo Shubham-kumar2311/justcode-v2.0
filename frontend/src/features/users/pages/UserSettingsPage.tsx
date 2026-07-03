@@ -12,7 +12,8 @@ export const UserSettingsPage: React.FC = () => {
     theme: 'vs-dark',
     editorFontSize: 14,
     editorTabSize: 2,
-    emailNotifications: true
+    emailNotifications: true,
+    defaultLanguage: 'javascript'
   });
 
   const { data: settings, isLoading } = useQuery({
@@ -102,6 +103,25 @@ export const UserSettingsPage: React.FC = () => {
                   <option value={8}>8 Spaces</option>
                 </select>
               </div>
+            </div>
+
+            <div>
+              <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>Default Language</label>
+              <select 
+                className="input-field" 
+                value={formData.defaultLanguage || 'javascript'} 
+                onChange={(e) => {
+                  const lang = e.target.value;
+                  setFormData({ ...formData, defaultLanguage: lang });
+                  try { localStorage.setItem('justcode_preferred_language', lang); } catch {}
+                }}
+              >
+                <option value="javascript">JavaScript</option>
+                <option value="python">Python</option>
+                <option value="java">Java</option>
+                <option value="cpp">C++</option>
+                <option value="c">C</option>
+              </select>
             </div>
           </div>
         </div>
