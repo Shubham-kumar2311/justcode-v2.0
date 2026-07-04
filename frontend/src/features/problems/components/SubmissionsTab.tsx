@@ -35,17 +35,23 @@ interface Submission {
 
 interface SubmissionsTabProps {
   problemId: string;
+  contestId?: string;
 }
 
-export const SubmissionsTab: React.FC<SubmissionsTabProps> = ({ problemId }) => {
+export const SubmissionsTab: React.FC<SubmissionsTabProps> = ({ problemId, contestId }) => {
   const { user } = useAuth();
   const [selectedSubmission, setSelectedSubmission] = useState<Submission | null>(null);
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['problem-submissions', problemId],
+    queryKey: ['problem-submissions', problemId, contestId],
     queryFn: async () => {
-      const res = await api.get(`/problems/${problemId}/submissions?page=1&limit=30`);
-      return (res.data.data || res.data.submissions || []) as Submission[];
+      const endpoint = contestId ? `/contests/${contestId}/submissions` : `/problems/${problemId}/submissions?page=1&limit=30`;
+      const res = await api.get(endpoint);
+      const subs = (res.data.data || res.data.submissions || []) as Submission[];
+      if (contestId) {
+        return subs.filter((s: any) => (s.problemId?._id || s.problemId) === problemId);
+      }
+      return subs;
     },
     enabled: !!user && !!problemId,
   });

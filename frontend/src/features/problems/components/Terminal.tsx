@@ -148,7 +148,7 @@ export const Terminal: React.FC<Props> = ({ executionResult, isExecuting, code, 
                         
                         {displayCases.map((tc: any, idx: number) => (
                           <div key={idx} style={{ marginBottom: '1.5rem', padding: '1rem', background: 'var(--bg-surface)', borderRadius: '8px', borderLeft: `4px solid ${tc.passed ? 'var(--success)' : 'var(--error)'}` }}>
-                            <div style={{ fontWeight: 600, marginBottom: '0.5rem' }}>Test Case {idx + 1} {tc.passed ? '✅' : '❌'}</div>
+                            <div style={{ fontWeight: 600, marginBottom: '0.5rem', color: tc.passed ? 'var(--success)' : 'var(--error)' }}>Test Case {idx + 1} - {tc.passed ? 'Passed' : 'Failed'}</div>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '0.5rem', color: 'var(--text-secondary)' }}>
                               <div><strong>Input:</strong> <pre style={{ display: 'inline' }}>{safeString(tc.input)}</pre></div>
                               <div><strong>Expected:</strong> <pre style={{ display: 'inline' }}>{safeString(tc.expectedOutput)}</pre></div>

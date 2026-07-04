@@ -52,10 +52,10 @@ export async function executeCode(
 
   switch (language) {
     case 'c':
-      shellScript = `printf '%s' '${escapedCode}' > /sandbox/solution.c && printf '%s' '${escapedStdin}' > /sandbox/input.txt && gcc -O2 -o /sandbox/solution /sandbox/solution.c -lm 2>/sandbox/compile.err; if [ $? -ne 0 ]; then cat /sandbox/compile.err >&2; exit 100; fi; /sandbox/solution < /sandbox/input.txt`;
+      shellScript = `printf '%s' '${escapedCode}' > /sandbox/solution.c && printf '%s' '${escapedStdin}' > /sandbox/input.txt && gcc -O2 -o /sandbox/solution /sandbox/solution.c -lm 2>/sandbox/compile.err; if [ $? -ne 0 ]; then cat /sandbox/compile.err >&2; exit 100; fi; chmod +x /sandbox/solution && /sandbox/solution < /sandbox/input.txt`;
       break;
     case 'cpp':
-      shellScript = `printf '%s' '${escapedCode}' > /sandbox/solution.cpp && printf '%s' '${escapedStdin}' > /sandbox/input.txt && g++ -O2 -std=c++17 -o /sandbox/solution /sandbox/solution.cpp -lm 2>/sandbox/compile.err; if [ $? -ne 0 ]; then cat /sandbox/compile.err >&2; exit 100; fi; /sandbox/solution < /sandbox/input.txt`;
+      shellScript = `printf '%s' '${escapedCode}' > /sandbox/solution.cpp && printf '%s' '${escapedStdin}' > /sandbox/input.txt && g++ -O2 -std=c++17 -o /sandbox/solution /sandbox/solution.cpp -lm 2>/sandbox/compile.err; if [ $? -ne 0 ]; then cat /sandbox/compile.err >&2; exit 100; fi; chmod +x /sandbox/solution && /sandbox/solution < /sandbox/input.txt`;
       break;
     case 'java':
       shellScript = `printf '%s' '${escapedCode}' > /sandbox/Main.java && printf '%s' '${escapedStdin}' > /sandbox/input.txt && javac -d /sandbox /sandbox/Main.java 2>/sandbox/compile.err; if [ $? -ne 0 ]; then cat /sandbox/compile.err >&2; exit 100; fi; java -cp /sandbox Main < /sandbox/input.txt`;
@@ -89,7 +89,7 @@ export async function executeCode(
         CpuQuota: 100000,           // 1 CPU
         PidsLimit: 64,
         ReadonlyRootfs: false,
-        Tmpfs: { '/sandbox': 'rw,nosuid,size=64m,mode=1777' },
+        Tmpfs: { '/sandbox': 'rw,exec,nosuid,size=64m,mode=1777' },
         CapDrop: ['ALL'],
         SecurityOpt: ['no-new-privileges'],
         NetworkMode: 'none',

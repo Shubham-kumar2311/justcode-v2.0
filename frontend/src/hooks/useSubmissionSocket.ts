@@ -40,10 +40,17 @@ export function useSubmissionSocket(submissionId: string | null) {
 
     const socket = getSocket();
 
-    const handleConnect = () => setIsConnected(true);
-    const handleDisconnect = () => setIsConnected(false);
+    const handleConnect = () => {
+      console.log('[Socket] Connected!', socket.id);
+      setIsConnected(true);
+    };
+    const handleDisconnect = () => {
+      console.log('[Socket] Disconnected!');
+      setIsConnected(false);
+    };
 
     const handleStatusUpdate = (data: SubmissionUpdate) => {
+      console.log('[Socket] Received update:', data, 'Expected ID:', submissionId);
       if (data.submissionId === submissionId) {
         setUpdate(data);
       }

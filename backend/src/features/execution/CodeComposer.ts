@@ -27,7 +27,15 @@ export function composeSource(
   userCode: string,
   lang: string
 ): string {
-  const imports = meta.imports?.[lang as keyof typeof meta.imports] ?? '';
+  const defaultImports: Record<string, string> = {
+    cpp: `#include <iostream>\n#include <vector>\n#include <string>\n#include <queue>\n#include <stack>\n#include <map>\n#include <unordered_map>\n#include <set>\n#include <unordered_set>\n#include <algorithm>\n#include <cmath>\n#include <climits>\nusing namespace std;`,
+    java: `import java.util.*;\nimport java.io.*;`,
+    python: `from typing import *\nfrom collections import deque, defaultdict, Counter\nimport math\nimport heapq`,
+    javascript: '',
+  };
+
+  const metaImports = meta.imports?.[lang as keyof typeof meta.imports] ?? '';
+  const imports = [defaultImports[lang] ?? '', metaImports].filter(Boolean).join('\n');
   const helpers = getHelpers(meta.requiredHelpers, lang);
   const driver  = composeDriver(meta, lang);
 

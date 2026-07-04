@@ -8,7 +8,9 @@
     "build": "tsc",
     "seed": "ts-node src/scripts/seed.ts",
     "seed:local": "ts-node src/scripts/seed.local.ts",
-    "worker": "ts-node src/workers/index.ts",
+    "seed:contests": "ts-node src/scripts/seed-contests.ts",
+    "seed:admin": "ts-node src/scripts/create-admin.ts",
+    "worker": "ts-node -T src/workers/index.ts",
     "worker:prod": "node dist/workers/index.js"
   },
   "dependencies": {
@@ -34,6 +36,7 @@
     "passport-github2": "^0.1.12",
     "passport-google-oauth20": "^2.0.0",
     "socket.io": "^4.8.3",
+    "socket.io-client": "^4.8.3",
     "winston": "^3.19.0",
     "zod": "^3.23.8"
   },

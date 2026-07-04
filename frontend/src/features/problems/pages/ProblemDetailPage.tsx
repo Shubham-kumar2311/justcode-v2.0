@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../lib/axios';
 import { useAuth } from '../../../context/AuthContext';
@@ -37,11 +37,22 @@ function isTerminalStatus(status: SubmissionStatus): boolean {
 }
 
 export const ProblemDetailPage: React.FC = () => {
-  const { id } = useParams<{ id: string }>();
+  const { id, contestId: paramContestId } = useParams<{ id: string; contestId?: string }>();
+  const location = useLocation();
+  const queryContestId = new URLSearchParams(location.search).get('contestId');
+  const contestId = paramContestId || queryContestId;
+  const isContestMode = Boolean(contestId);
+
   const { user } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<'description' | 'submissions' | 'discussions'>('description');
+
+  useEffect(() => {
+    if (isContestMode && activeTab === 'discussions') {
+      setActiveTab('description');
+    }
+  }, [isContestMode, activeTab]);
 
   const [code, setCode] = useState('');
   const [language, setLanguage] = useState(() => {
@@ -169,11 +180,11 @@ export const ProblemDetailPage: React.FC = () => {
     if (user && id && code && code !== getTemplateForLanguage(data?.problem, language)) {
       try {
         api.post('/saved-code', { problemId: id, language, code });
-      } catch {}
+      } catch { }
     }
     try {
       localStorage.setItem('justcode_preferred_language', newLang);
-    } catch {}
+    } catch { }
     setLanguage(newLang);
     if (!data?.problem) return;
 
@@ -212,17 +223,22 @@ export const ProblemDetailPage: React.FC = () => {
             setExecutionResult(res.data.submission);
             setIsExecuting(false);
             setActiveSubmissionId(null);
+            // Invalidate both the regular and contest submission list queries
+            queryClient.invalidateQueries({ queryKey: ['problem-submissions', id] });
+            queryClient.invalidateQueries({ queryKey: ['problem-submissions', id, contestId] });
           })
           .catch(() => {
             setExecutionResult({ ...submissionUpdate });
             setIsExecuting(false);
             setActiveSubmissionId(null);
+            queryClient.invalidateQueries({ queryKey: ['problem-submissions', id] });
+            queryClient.invalidateQueries({ queryKey: ['problem-submissions', id, contestId] });
           });
       }
     } else {
       setExecutionResult({ status, isIntermediate: true });
     }
-  }, [submissionUpdate, activeSubmissionId]);
+  }, [submissionUpdate, activeSubmissionId, id, contestId, queryClient]);
 
   // ─── Run / Submit handlers ─────────────────────────────────────────────────
   const handleRunCode = async (submit: boolean = false) => {
@@ -237,7 +253,8 @@ export const ProblemDetailPage: React.FC = () => {
 
     try {
       if (submit) {
-        const response = await api.post('/submissions/submit', {
+        const endpoint = isContestMode ? `/contests/${contestId}/submit` : '/submissions/submit';
+        const response = await api.post(endpoint, {
           code, language, problemId: data.problem._id,
         });
         const { submissionId } = response.data;
@@ -277,134 +294,159 @@ export const ProblemDetailPage: React.FC = () => {
   return (
     <ErrorBoundary>
       <div style={{ display: 'flex', height: 'calc(100vh - 64px)', overflow: 'hidden' }}>
-        
+
         {/* Left Panel: Description */}
-      <div style={{ width: '40%', borderRight: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', background: 'var(--bg-primary)' }}>
-        <div className="tab-bar">
-          <button className={`tab-btn ${activeTab === 'description' ? 'active' : ''}`} onClick={() => setActiveTab('description')}>
-            <FileText size={16} /> Description
-          </button>
-          <button className={`tab-btn ${activeTab === 'discussions' ? 'active' : ''}`} onClick={() => setActiveTab('discussions')}>
-            <MessageSquare size={16} /> Discussions
-          </button>
-          <button className={`tab-btn ${activeTab === 'submissions' ? 'active' : ''}`} onClick={() => setActiveTab('submissions')}>
-            <History size={16} /> Submissions
-          </button>
-        </div>
-        <div className="pane-content" style={{ overflowY: 'auto', flex: 1 }}>
-          {activeTab === 'description' && problem && <ProblemDescription problem={problem} />}
-          {activeTab === 'discussions' && problem && <DiscussionsTab problemId={problem._id} />}
-          {activeTab === 'submissions' && problem && <SubmissionsTab problemId={problem._id} />}
-        </div>
-      </div>
-
-      {/* Right Panel: Editor & Terminal */}
-      <div style={{ width: '60%', display: 'flex', flexDirection: 'column', background: 'var(--bg-primary)' }}>
-        
-        {/* Toolbar */}
-        <div className="flex-between" style={{ padding: '0.5rem 1rem', borderBottom: '1px solid var(--border-color)', background: 'var(--bg-surface)' }}>
-          <div className="flex-center" style={{ gap: '1rem' }}>
-            <select 
-              value={language} 
-              onChange={(e) => handleLanguageChange(e.target.value)}
-              style={{ padding: '0.5rem', background: 'var(--bg-secondary)', width: 'auto', borderRadius: '6px', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }}
-            >
-              <option value="javascript">JavaScript</option>
-              <option value="typescript">TypeScript</option>
-              <option value="python">Python</option>
-              <option value="java">Java</option>
-              <option value="cpp">C++</option>
-              <option value="c">C</option>
-              <option value="csharp">C#</option>
-              <option value="golang">Go</option>
-              <option value="rust">Rust</option>
-            </select>
-            
-            <button
-              onClick={() => {
-                if (window.confirm('Reset code to default template? Your current edits will be lost.')) {
-                  const tmpl = getTemplateForLanguage(data?.problem, language);
-                  setCode(tmpl);
-                  lastSavedCodeRef.current = tmpl;
-                }
-              }}
-              className="btn btn-secondary"
-              style={{ padding: '0.4rem 0.6rem', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}
-              title="Reset code to default problem template"
-            >
-              <RotateCcw size={14} /> Reset
-            </button>
-            
-            <Stopwatch />
-
-            {/* Auto-save indicator */}
-            {user && (
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', minWidth: '60px' }}>
-                {autoSaveStatus === 'saving' && '💾 Saving...'}
-                {autoSaveStatus === 'saved' && '✓ Saved'}
+        <div style={{ width: '40%', borderRight: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', background: 'var(--bg-primary)' }}>
+          {isContestMode && (
+            <div style={{ padding: '0.6rem 1rem', background: 'rgba(99, 102, 241, 0.12)', borderBottom: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--accent-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                🏆 Contest Mode
               </span>
-            )}
-          </div>
-
-          <div className="flex-center" style={{ gap: '0.5rem' }}>
-            {/* Bookmark toggle */}
-            {user && (
-              <button
-                id="bookmark-btn"
-                onClick={() => bookmarkMutation.mutate()}
-                disabled={bookmarkMutation.isPending}
-                title={isBookmarked ? 'Remove bookmark' : 'Bookmark this problem'}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  cursor: 'pointer',
-                  color: isBookmarked ? 'var(--accent-primary)' : 'var(--text-muted)',
-                  padding: '0.4rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  borderRadius: '6px',
-                  transition: 'color 0.2s',
-                }}
-              >
-                {isBookmarked ? <BookmarkCheck size={20} /> : <Bookmark size={20} />}
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <button
+                  onClick={() => navigate(`/contests/${contestId}?tab=leaderboard`)}
+                  className="btn btn-secondary"
+                  style={{ padding: '0.3rem 0.75rem', fontSize: '0.8rem', height: 'auto', display: 'flex', alignItems: 'center', gap: '0.3rem' }}
+                >
+                  🏆 Standings
+                </button>
+                <button
+                  onClick={() => navigate(`/contests/${contestId}`)}
+                  className="btn btn-secondary"
+                  style={{ padding: '0.3rem 0.75rem', fontSize: '0.8rem', height: 'auto' }}
+                >
+                  Back to Contest
+                </button>
+              </div>
+            </div>
+          )}
+          <div className="tab-bar">
+            <button className={`tab-btn ${activeTab === 'description' ? 'active' : ''}`} onClick={() => setActiveTab('description')}>
+              <FileText size={16} /> Description
+            </button>
+            {!isContestMode && (
+              <button className={`tab-btn ${activeTab === 'discussions' ? 'active' : ''}`} onClick={() => setActiveTab('discussions')}>
+                <MessageSquare size={16} /> Discussions
               </button>
             )}
-
-            <button 
-              onClick={() => handleRunCode(false)} 
-              disabled={isExecuting}
-              className="btn btn-secondary"
-            >
-              <Play size={16} /> Run Code
+            <button className={`tab-btn ${activeTab === 'submissions' ? 'active' : ''}`} onClick={() => setActiveTab('submissions')}>
+              <History size={16} /> Submissions
             </button>
-            <button 
-              onClick={() => handleRunCode(true)} 
-              disabled={isExecuting}
-              className="btn btn-primary"
-            >
-              <Send size={16} /> Submit
-            </button>
+          </div>
+          <div className="pane-content" style={{ overflowY: 'auto', flex: 1 }}>
+            {activeTab === 'description' && problem && <ProblemDescription problem={problem} />}
+            {!isContestMode && activeTab === 'discussions' && problem && <DiscussionsTab problemId={problem._id} />}
+            {activeTab === 'submissions' && problem && <SubmissionsTab problemId={problem._id} contestId={contestId || undefined} />}
           </div>
         </div>
 
-        {/* Editor Area */}
-        <div style={{ flex: 6, overflow: 'hidden' }}>
-          <CodeEditor code={code} language={language} onChange={setCode} />
-        </div>
+        {/* Right Panel: Editor & Terminal */}
+        <div style={{ width: '60%', display: 'flex', flexDirection: 'column', background: 'var(--bg-primary)' }}>
 
-        {/* Terminal Area */}
-        <div style={{ flex: 4, overflow: 'hidden' }}>
-          <Terminal 
-            executionResult={executionResult} 
-            isExecuting={isExecuting} 
-            code={code}
-            language={language}
-            problemDescription={data.problem.description}
-            inputFormat={data.problem.input_form}
-          />
+          {/* Toolbar */}
+          <div className="flex-between" style={{ padding: '0.5rem 1rem', borderBottom: '1px solid var(--border-color)', background: 'var(--bg-surface)' }}>
+            <div className="flex-center" style={{ gap: '1rem' }}>
+              <select
+                value={language}
+                onChange={(e) => handleLanguageChange(e.target.value)}
+                style={{ padding: '0.5rem', background: 'var(--bg-secondary)', width: 'auto', borderRadius: '6px', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }}
+              >
+                <option value="javascript">JavaScript</option>
+                <option value="typescript">TypeScript</option>
+                <option value="python">Python</option>
+                <option value="java">Java</option>
+                <option value="cpp">C++</option>
+                <option value="c">C</option>
+                <option value="csharp">C#</option>
+                <option value="golang">Go</option>
+                <option value="rust">Rust</option>
+              </select>
+
+              <button
+                onClick={() => {
+                  if (window.confirm('Reset code to default template? Your current edits will be lost.')) {
+                    const tmpl = getTemplateForLanguage(data?.problem, language);
+                    setCode(tmpl);
+                    lastSavedCodeRef.current = tmpl;
+                  }
+                }}
+                className="btn btn-secondary"
+                style={{ padding: '0.4rem 0.6rem', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}
+                title="Reset code to default problem template"
+              >
+                <RotateCcw size={14} /> Reset
+              </button>
+
+              <Stopwatch />
+
+              {/* Auto-save indicator */}
+              {user && (
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', minWidth: '60px' }}>
+                  {autoSaveStatus === 'saving' && '💾 Saving...'}
+                  {autoSaveStatus === 'saved' && '✓ Saved'}
+                </span>
+              )}
+            </div>
+
+            <div className="flex-center" style={{ gap: '0.5rem' }}>
+              {/* Bookmark toggle */}
+              {user && (
+                <button
+                  id="bookmark-btn"
+                  onClick={() => bookmarkMutation.mutate()}
+                  disabled={bookmarkMutation.isPending}
+                  title={isBookmarked ? 'Remove bookmark' : 'Bookmark this problem'}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    color: isBookmarked ? 'var(--accent-primary)' : 'var(--text-muted)',
+                    padding: '0.4rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    borderRadius: '6px',
+                    transition: 'color 0.2s',
+                  }}
+                >
+                  {isBookmarked ? <BookmarkCheck size={20} /> : <Bookmark size={20} />}
+                </button>
+              )}
+
+              <button
+                onClick={() => handleRunCode(false)}
+                disabled={isExecuting}
+                className="btn btn-secondary"
+              >
+                <Play size={16} /> Run Code
+              </button>
+              <button
+                onClick={() => handleRunCode(true)}
+                disabled={isExecuting}
+                className="btn btn-primary"
+              >
+                <Send size={16} /> Submit
+              </button>
+            </div>
+          </div>
+
+          {/* Editor Area */}
+          <div style={{ flex: 6, overflow: 'hidden' }}>
+            <CodeEditor code={code} language={language} onChange={setCode} />
+          </div>
+
+          {/* Terminal Area */}
+          <div style={{ flex: 4, overflow: 'hidden' }}>
+            <Terminal
+              executionResult={executionResult}
+              isExecuting={isExecuting}
+              code={code}
+              language={language}
+              problemDescription={data.problem.description}
+              inputFormat={data.problem.input_form}
+            />
+          </div>
         </div>
       </div>
-    </div>
     </ErrorBoundary>
   );
 };

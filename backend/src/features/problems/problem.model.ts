@@ -78,7 +78,7 @@ export interface IProblem extends Document {
   isPremium: boolean;
   likes: number;
   dislikes: number;
-  status: 'published' | 'draft' | 'archived';
+  status: 'published' | 'draft' | 'archived' | 'hidden' | 'contest_only';
   metadata?: IProblemMetadata;
   createdAt: Date;
   updatedAt: Date;
@@ -114,7 +114,7 @@ const problemSchema = new Schema<IProblem>(
     isPremium: { type: Boolean, default: false },
     likes: { type: Number, default: 0, min: 0 },
     dislikes: { type: Number, default: 0, min: 0 },
-    status: { type: String, enum: ['published', 'draft', 'archived'], default: 'draft' },
+    status: { type: String, enum: ['published', 'draft', 'archived', 'hidden', 'contest_only'], default: 'draft' },
 
     // ── Execution Metadata ─────────────────────────────────────────────────
     metadata: {

@@ -9,7 +9,7 @@ let socket: Socket | null = null;
  * Uses HTTP-only cookie for authentication (credentials: true).
  */
 export function getSocket(): Socket {
-  if (!socket || !socket.connected) {
+  if (!socket) {
     socket = io(BACKEND_URL, {
       withCredentials: true,
       transports: ['websocket', 'polling'],

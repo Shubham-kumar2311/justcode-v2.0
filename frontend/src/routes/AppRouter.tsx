@@ -73,6 +73,14 @@ export const AppRouter: React.FC = () => {
               </ProtectedRoute>
             } 
           />
+          <Route 
+            path="contests/:contestId/problems/:id" 
+            element={
+              <ProtectedRoute>
+                <ProblemDetailPage />
+              </ProtectedRoute>
+            } 
+          />
           <Route path="leaderboard" element={<GlobalLeaderboardPage />} />
           <Route 
             path="admin" 

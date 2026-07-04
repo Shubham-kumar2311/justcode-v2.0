@@ -83,6 +83,15 @@ export class ProblemController {
       next(error);
     }
   };
+  public getTestcases = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const testcases = await problemService.getTestcases(req.params.id);
+      res.status(200).json({ success: true, ...testcases });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   public upsertMetadata = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const problem = await problemService.upsertMetadata(req.params.id, req.body);

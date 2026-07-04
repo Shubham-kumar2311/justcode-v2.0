@@ -9,7 +9,7 @@ export const problemListQuerySchema = paginationSchema.extend({
   search: z.string().optional(),
   topics: z.union([z.string(), z.array(z.string())]).optional(),
   companies: z.union([z.string(), z.array(z.string())]).optional(),
-  status: z.enum(['published', 'draft', 'archived']).optional(),
+  status: z.enum(['published', 'draft', 'archived', 'hidden', 'contest_only', 'all']).optional(),
   isPremium: z.string().optional(), // 'true' or 'false'
   sort: z.string().optional(), // e.g. 'frontendId', '-difficulty', 'acceptanceRate'
 });
@@ -45,7 +45,7 @@ export const problemCoreSchema = z.object({
   likes: z.number().min(0).default(0),
   dislikes: z.number().min(0).default(0),
   isPremium: z.boolean().default(false),
-  status: z.enum(['published', 'draft', 'archived']).default('draft'),
+  status: z.enum(['published', 'draft', 'archived', 'hidden', 'contest_only']).default('draft'),
 });
 
 export const createProblemSchema = problemCoreSchema;

@@ -19,8 +19,8 @@ export const Navbar: React.FC = () => {
       <div className="container flex-between" style={{ height: '64px', gap: '1rem' }}>
         {/* Logo */}
         <Link to="/" className="flex-center" style={{ gap: '0.5rem', flexShrink: 0 }}>
-          <Code2 size={28} color="var(--accent-primary)" />
-          <span className="gradient-text" style={{ fontSize: '1.25rem', fontWeight: 700 }}>
+          <Code2 size={26} color="#f8fafc" />
+          <span style={{ fontSize: '1.25rem', fontWeight: 700, color: '#f8fafc', letterSpacing: '-0.02em', fontFamily: 'var(--font-mono)' }}>
             JUST-CODE
           </span>
         </Link>

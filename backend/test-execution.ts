@@ -3,6 +3,13 @@ import { env } from './src/config/env';
 import { Problem } from './src/features/problems/problem.model';
 import { Testcase } from './src/features/problems/testcase.model';
 import { executionService } from './src/features/execution/execution.service';
+import { Contest } from './src/features/contests/contest.model';
+import { User } from './src/features/users/user.model';
+import { ContestSubmission } from './src/features/contests/contestSubmission.model';
+import { updateContestStandingAfterVerdict } from './src/features/contests/contest.controller';
+import { userStatsService } from './src/features/users/userStats.service';
+import { achievementService } from './src/features/achievements/achievement.service';
+import { leaderboardService } from './src/features/leaderboard/leaderboard.service';
 
 async function runTest() {
   console.log('Connecting to database...');
@@ -94,6 +101,56 @@ class Solution {
     const result = await executionService.runCode(userCode, 'java', problem._id.toString(), 'submit');
     console.log('\nExecution Result:');
     console.log(JSON.stringify(result, null, 2));
+
+    console.log('\n--- Testing Contest Submission Standing Update ---');
+    let user = await User.findOne({ email: 'testuser_contest@example.com' });
+    if (!user) {
+      user = await User.create({
+        username: 'testuser_contest',
+        email: 'testuser_contest@example.com',
+        password: 'Password123!',
+        role: 'user'
+      });
+    }
+
+    let contest = await Contest.findOne({ title: 'Test Execution Contest' });
+    if (!contest) {
+      contest = await Contest.create({
+        title: 'Test Execution Contest',
+        description: 'Test Contest for execution',
+        startTime: new Date(Date.now() - 3600000),
+        endTime: new Date(Date.now() + 3600000),
+        duration: 120,
+        status: 'active',
+        problemIds: [problem._id],
+        createdBy: user._id
+      });
+    }
+
+    const dummySubmissionId = new mongoose.Types.ObjectId();
+    const contestSub = await ContestSubmission.create({
+      contestId: contest._id,
+      userId: user._id,
+      problemId: problem._id,
+      submissionId: dummySubmissionId,
+      verdict: null,
+      score: 0,
+      penalty: 10,
+      submittedAt: new Date()
+    });
+
+    console.log('Created ContestSubmission:', contestSub._id);
+    console.log('Calling updateContestStandingAfterVerdict...');
+    await updateContestStandingAfterVerdict(contestSub._id.toString(), 'ACCEPTED');
+    console.log('Successfully updated contest standing!');
+
+    console.log('Calling userStatsService.recordSolve...');
+    await userStatsService.recordSolve(user._id, problem._id, problem.difficulty);
+    console.log('Calling achievementService.checkAchievements...');
+    await achievementService.checkAchievements(user._id.toString());
+    console.log('Calling leaderboardService.updateScore...');
+    await leaderboardService.updateScore(user._id.toString(), 1);
+    console.log('All services executed successfully without crashing!');
 
   } catch (err) {
     console.error('Error during test:', err);

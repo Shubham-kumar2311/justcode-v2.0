@@ -22,7 +22,11 @@ export class ProblemService {
 
     const filter: any = {};
     if (difficulty) filter.difficulty = difficulty;
-    if (status) filter.status = status;
+    if (status && status !== 'all') {
+      filter.status = status;
+    } else if (!status) {
+      filter.status = 'published';
+    }
     if (isPremium !== undefined) filter.isPremium = isPremium === 'true';
     if (topics) {
       const topicArray = Array.isArray(topics) ? topics : [topics];
@@ -131,16 +135,33 @@ export class ProblemService {
   }
 
   public async createProblem(data: any) {
+    if (!data.id && data.frontendId) data.id = data.frontendId;
+    if (!data.frontendId && data.id) data.frontendId = data.id;
+    if (!data.slug && data.title) {
+      data.slug = data.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    }
     const problem = await Problem.create(data);
     await this.invalidateProblemCache();
     return problem;
   }
 
   public async updateProblem(id: string, data: any) {
-    const problem = await Problem.findByIdAndUpdate(id, data, { new: true });
+    const { id: _, frontendId: __, slug: ___, _id: ____, ...updateData } = data;
+    const problem = await Problem.findByIdAndUpdate(id, updateData, { new: true });
     if (!problem) throw new NotFoundError('Problem');
     await this.invalidateProblemCache(id);
     return problem;
+  }
+
+  public async getTestcases(problemId: string) {
+    const testcaseDoc = await Testcase.findOne({ problemId }).lean();
+    if (!testcaseDoc) {
+      return { sampleTests: [], hiddenTests: [] };
+    }
+    return {
+      sampleTests: testcaseDoc.sampleTests || [],
+      hiddenTests: testcaseDoc.hiddenTests || [],
+    };
   }
 
   public async deleteProblem(id: string) {

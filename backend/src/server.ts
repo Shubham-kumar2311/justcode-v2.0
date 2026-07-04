@@ -83,6 +83,7 @@ app.use(errorHandler);
 
 import { achievementService } from './features/achievements/achievement.service';
 import { dailyChallengeService } from './features/daily-challenges/dailyChallenge.service';
+import { startContestCron } from './features/contests/contest.cron';
 
 // Bootstrap
 async function bootstrap() {
@@ -97,6 +98,7 @@ async function bootstrap() {
     
     // Start cron jobs
     dailyChallengeService.startCron();
+    startContestCron(); // Reconcile & watch contest statuses
 
     httpServer.listen(env.PORT, () => {
       logger.info(`Server is running on port ${env.PORT} in ${env.NODE_ENV} mode`);

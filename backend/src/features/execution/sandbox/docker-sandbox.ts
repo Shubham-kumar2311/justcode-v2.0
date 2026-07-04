@@ -110,7 +110,7 @@ export async function runInSandbox(options: ContainerRunOptions): Promise<Contai
         CpuQuota: 100000,                 // 1 CPU
         PidsLimit: 64,
         ReadonlyRootfs: true,
-        Tmpfs: { '/sandbox': 'rw,noexec,nosuid,size=64m,mode=1777' },
+        Tmpfs: { '/sandbox': 'rw,exec,nosuid,size=64m,mode=1777' },
         CapDrop: ['ALL'],
         SecurityOpt: ['no-new-privileges'],
         NetworkMode: 'none',

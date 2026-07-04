@@ -1,0 +1,410 @@
+# Contest Feature — Complete Production-Ready Implementation Plan
+
+## Objective
+
+The contest module currently has the basic models, routes, and pages in place, but most functionality is incomplete or only partially implemented.
+
+Implement a fully functional, production-quality online programming contest system similar to LeetCode/Codeforces while reusing the existing architecture wherever possible.
+
+The implementation should be clean, modular, scalable, and follow the existing project structure and coding conventions.
+
+---
+
+## Current Audit
+
+| Feature               | Status  | Issue                                                                    |
+| --------------------- | ------- | ------------------------------------------------------------------------ |
+| Contest List          | Partial | No countdown, filtering, participant count, auto refresh                 |
+| Contest Detail        | Broken  | Registration check incorrect, timer missing, login gate missing          |
+| Contest Arena         | Broken  | Opens problems in new tab, no editor, no timer, no live leaderboard      |
+| Registration          | Broken  | Doesn't allow joining active contests, incorrect registration detection  |
+| Leaderboard           | Partial | Static, no socket updates, no ranking highlights                         |
+| Socket Rooms          | Broken  | Client emits `join_room`, server ignores it                              |
+| Contest Status        | Missing | Never changes from upcoming → active → ended                             |
+| Admin Management      | Missing | No UI to create/edit/delete contests                                     |
+| Submission Flow       | Missing | No inline Run/Submit inside contest                                      |
+| Contest Security      | Weak    | Arena and submission endpoints rely on frontend validation               |
+| Autosave              | Missing | Refresh loses code                                                       |
+| Socket Recovery       | Missing | Disconnect removes user from room                                        |
+
+---
+
+## Proposed Changes
+
+---
+
+### 1. Backend — Socket.IO Improvements
+
+#### [MODIFY] [socket.ts](file:///e:/JUSTCODE/backend/src/config/socket.ts)
+
+- Add `socket.on('join_room', ...)` handler — server joins clients into contest rooms with acknowledgement.
+- Add `socket.on('leave_room', ...)` handler — server removes clients from rooms gracefully.
+- Automatic room rejoining after reconnect (store rooms per socket, rejoin on `reconnect` event).
+- Make `getIO()` safe — wrap in `try/catch` or expose a `getIOSafely()` helper that returns `null` instead of throwing. The application must never crash if Socket.IO is unavailable.
+
+---
+
+### 2. Backend — Contest Controller Improvements
+
+#### [MODIFY] [contest.controller.ts](file:///e:/JUSTCODE/backend/src/features/contests/contest.controller.ts)
+
+**Registration**
+- Allow registration for both `upcoming` **and** `active` contests (late registration).
+- Reject registration only for `ended` contests unless `allowLateRegistration` is disabled.
+
+**New Endpoint**
+- Add `GET /contests/:id/my-registration` — returns `{ "registered": true }`.
+- Avoids downloading all registrations just to determine whether the current user has already registered.
+
+**Contest Details**
+- Return `registrationCount` and `problemCount` using efficient aggregation (do not return the full registrations array for this purpose).
+
+**Add Reusable Helper Methods**
+- `isContestActive(contest)`
+- `isContestEnded(contest)`
+- `isRegistered(contest, userId)`
+- `canEnterArena(contest, userId)`
+- `canSubmit(contest, userId)`
+
+Avoid duplicating business logic across endpoints.
+
+#### [MODIFY] [contest.routes.ts](file:///e:/JUSTCODE/backend/src/features/contests/contest.routes.ts)
+
+- Add `GET /:id/my-registration` route (authenticated).
+
+---
+
+### 3. Backend — Contest Security
+
+Every protected endpoint must verify on the **backend** (never trust the frontend):
+
+- Contest exists
+- Contest is active
+- User is authenticated
+- User is registered
+- Problem belongs to this contest
+- Submission is within contest time window (`startTime <= now <= endTime`)
+- No duplicate pending submissions
+
+Reject requests that fail any of these checks with appropriate HTTP status codes.
+
+---
+
+### 4. Backend — Contest Submission Validation
+
+Before accepting every submission:
+- Verify `current time >= contest.startTime`
+- Verify `current time <= contest.endTime`
+
+Never rely on frontend timers for this validation.
+
+---
+
+### 5. Backend — ContestStanding Collection
+
+#### [NEW] `backend/src/features/contests/contestStanding.model.ts`
+
+Introduce a `ContestStanding` collection to avoid recomputing the leaderboard after every submission.
+
+**Fields:**
+- `contestId`
+- `userId`
+- `score`
+- `solved`
+- `penalty`
+- `rank`
+- `problemResults[]` (per-problem breakdown: attempts, firstSolveTime, verdict)
+
+Whenever a submission changes a user's score, update only that user's standing document.
+The leaderboard endpoint reads directly from `ContestStanding` instead of aggregating submissions every time.
+
+---
+
+### 6. Backend — Prevent Duplicate Pending Submissions
+
+Before accepting a submission, check if the user already has a `Pending` or `Running` submission for the same contest + problem combination.
+If yes, reject the new submission until the current one finishes.
+
+---
+
+### 7. Backend — Contest Status Scheduler
+
+#### [NEW] `backend/src/jobs/contest.cron.ts`
+
+A cron job (using `node-cron`) that runs **every minute**:
+
+1. Finds all `upcoming` contests where `startTime <= now` → sets `status: 'active'`
+2. Finds all `active` contests where `endTime <= now` → sets `status: 'ended'`
+3. Emits `contest_started` and `contest_ended` socket events to the corresponding contest rooms.
+
+**Startup Reconciliation**
+- On server start, immediately reconcile all contest statuses before starting the cron scheduler.
+- Never wait one minute after a restart for statuses to be correct.
+
+#### [MODIFY] `backend/src/server.ts` (or app bootstrap file)
+
+- Register and start the cron job on server startup.
+
+---
+
+### 8. Backend — Contest Schema Improvements
+
+#### [MODIFY] `backend/src/features/contests/contest.model.ts`
+
+Extend the contest schema with the following fields (all optional with sensible defaults for backward compatibility):
+
+| Field                       | Type    | Default   | Description                                      |
+| --------------------------- | ------- | --------- | ------------------------------------------------ |
+| `allowLateRegistration`     | Boolean | `true`    | Allow joining active contests                    |
+| `freezeDuration`            | Number  | `0`       | Minutes before end to freeze leaderboard         |
+| `showLeaderboard`           | Boolean | `true`    | Whether leaderboard is public                    |
+| `showEditorialAfterEnd`     | Boolean | `false`   | Show editorials after contest ends               |
+| `penaltyPerWrongSubmission` | Number  | `20`      | Penalty minutes per wrong answer (ICPC mode)     |
+| `scoringType`               | Enum    | `'icpc'`  | `'icpc'` or `'ioi'`                              |
+| `visibility`                | Enum    | `'public'`| `'public'` or `'private'`                        |
+
+Existing contests continue to work unchanged with these defaults.
+
+---
+
+### 9. Frontend — Shared `useContestTimer` Hook
+
+#### [NEW] `frontend/src/hooks/useContestTimer.ts`
+
+Reusable hook that:
+- Takes `targetDate: Date`
+- Returns `{ formatted, hours, minutes, seconds, expired }`
+- Updates every second using `setInterval`, cleans up on unmount.
+
+---
+
+### 10. Frontend — Shared `useMyContestRegistration` Hook
+
+#### [NEW] `frontend/src/hooks/useMyContestRegistration.ts`
+
+- Calls `GET /contests/:id/my-registration`.
+- Returns `{ registered, loading }`.
+- Reuse this hook in `ContestDetailPage`, `ContestArenaPage`, and anywhere else registration status is needed.
+
+---
+
+### 11. Frontend — Contest List Page
+
+#### [MODIFY] [ContestsPage.tsx](file:///e:/JUSTCODE/frontend/src/features/contests/pages/ContestsPage.tsx)
+
+- **Live countdown** for upcoming contests ("Starts in 2h 15m 30s") using `useContestTimer`.
+- **Participant count** badge on each card.
+- **Status badges** (Active / Upcoming / Ended) clearly visible.
+- **Filter tabs**: All | Upcoming | Active | Ended | My Contests
+- **Auto-refresh** contest list every 60 seconds.
+- **Better empty state** for when no contests match the filter.
+
+---
+
+### 12. Frontend — Contest Detail Page
+
+#### [MODIFY] [ContestDetailPage.tsx](file:///e:/JUSTCODE/frontend/src/features/contests/pages/ContestDetailPage.tsx)
+
+- **Countdown timer** (HH:MM:SS) — "Starts in …" for upcoming, "Ends in …" for active.
+- **Registration button** — works for both `upcoming` and `active` contests.
+- **Login gate** — if not logged in, show "Login to Register" prompt.
+- **Registration status** — use `useMyContestRegistration` hook; show "You're registered ✓" clearly.
+- **Participant count** displayed prominently.
+- **Problem preview** — show attached problems with difficulty badges (even before entering arena).
+- **Nicely formatted rules** section.
+- **Socket listener** for `contest_started` event:
+  - Show a notification banner, **or**
+  - Automatically redirect into the arena.
+
+---
+
+### 13. Frontend — Contest Arena Page (Major Rewrite)
+
+#### [MODIFY] [ContestArenaPage.tsx](file:///e:/JUSTCODE/frontend/src/features/contests/pages/ContestArenaPage.tsx)
+
+Complete redesign. This is the main competitive coding interface.
+
+**Layout: 3-Column Split**
+
+| Panel | Width | Contents |
+| --- | --- | --- |
+| Left | 25% | Problem list, solve status, problem selection |
+| Center | 50% | Problem statement, Monaco editor, language selector, Run/Submit, verdict |
+| Right | 25% | Live leaderboard, contest standings |
+
+**Problem List (Left Panel)**
+- Display per-problem solve status: ✅ Solved / ❌ Wrong Attempt / — Not Attempted
+- Click a problem → loads inline into the center panel. **Never open a new tab.**
+
+**Header**
+- Live HH:MM:SS countdown timer.
+- Timer turns red during the final 10 minutes.
+
+**Code Editor (Center Panel)**
+- Reuse existing Monaco/CodeMirror editor component from the problems feature.
+- Language selector.
+- **Run** button — show test output inline.
+- **Submit** button — POST to `POST /contests/:id/submit`.
+- Verdict display inline below editor.
+
+**Autosave**
+- Every 5 seconds, save to `localStorage`: selected problem, language, code.
+- On page load, restore everything from `localStorage`.
+
+**Contest End Handling**
+- When `contest_ended` socket event fires (or timer expires):
+  - Show "Contest Ended" banner.
+  - Make editor read-only.
+  - Disable Run and Submit buttons.
+  - Leaderboard remains visible.
+
+**Socket Handling**
+- Join room `contest_<contestId>` on mount.
+- Leave room on unmount.
+- Automatically rejoin after socket reconnect.
+
+---
+
+### 14. Frontend — Live Leaderboard
+
+**Features:**
+- Highlight the current user's row distinctly.
+- Gold 🥇 / Silver 🥈 / Bronze 🥉 icons for top 3.
+- Smooth live updates when `leaderboard_update` socket event fires.
+- Support leaderboard freeze during the final `freezeDuration` minutes (if enabled on the contest).
+
+---
+
+### 15. Frontend — Submission History in Arena
+
+Within the arena, show submission history per problem:
+
+- List all submissions for the currently selected problem.
+- Display verdicts: `Accepted` / `Wrong Answer` / `Time Limit Exceeded` / `Runtime Error` / `Memory Limit Exceeded`.
+- Show submission time and language.
+
+---
+
+### 16. Frontend — Admin Contest Management
+
+#### [NEW] `frontend/src/features/admin/components/AdminContestsTab.tsx`
+
+Allow administrators to:
+- **View** all contests in a table (title, status, start/end time, problem count, participant count).
+- **Create** a contest via modal form:
+  - Title, description, start/end datetime pickers
+  - Scoring type (ICPC / IOI)
+  - `allowLateRegistration`, `freezeDuration`, `showLeaderboard`, `penaltyPerWrongSubmission`
+  - Rules textarea
+  - Problem multi-select (search existing problems by title)
+- **Edit** a contest — prefill the form with existing data.
+- **Delete** a contest with a confirmation dialog.
+- **Attach / remove problems** from a contest.
+
+**Validation:**
+- Start time < End time
+- Duration is valid (> 0 minutes)
+- Contest title is unique
+- No duplicate problems
+
+#### [MODIFY] [AdminDashboardPage.tsx](file:///e:/JUSTCODE/frontend/src/features/admin/pages/AdminDashboardPage.tsx)
+
+- Add "Contests" tab to the sidebar nav.
+- Render `<AdminContestsTab />` when active.
+
+---
+
+### 17. Frontend — Contest Analytics (Admin)
+
+Within the admin contest view, add a per-contest analytics panel:
+
+- Total participants
+- Acceptance rate
+- Most solved problem
+- Least solved problem
+- Average attempts per submission
+- Average solve time
+
+---
+
+### 18. Socket Events Reference
+
+| Event              | Direction       | Description                                 |
+| ------------------ | --------------- | ------------------------------------------- |
+| `join_room`        | Client → Server | Join a contest socket room                  |
+| `leave_room`       | Client → Server | Leave a contest socket room                 |
+| `contest_started`  | Server → Client | Emitted when contest transitions to active  |
+| `contest_ended`    | Server → Client | Emitted when contest transitions to ended   |
+| `leaderboard_update` | Server → Client | Real-time leaderboard row update          |
+| `submission_result` | Server → Client | Submission verdict delivered in real-time  |
+
+Reconnect logic must automatically restore room membership after a socket disconnect.
+
+---
+
+### 19. Performance Considerations
+
+- **Do not** recompute the full leaderboard after every submission — update only the affected `ContestStanding` document.
+- Use **lean queries** (`lean()`) where full Mongoose document methods are not needed.
+- **Populate only required fields** — avoid over-fetching nested documents.
+- Minimize unnecessary database round trips — use aggregation pipelines where a single query can answer the question.
+
+---
+
+## Security Checklist
+
+Every backend endpoint must validate:
+
+- [ ] Contest exists
+- [ ] Contest is active (or appropriate status for the operation)
+- [ ] User is authenticated
+- [ ] User is registered for the contest
+- [ ] Problem belongs to this contest
+- [ ] Submission is within contest time (`startTime <= now <= endTime`)
+- [ ] No duplicate pending submissions for the same problem
+
+Frontend validation should only improve UX. The **backend must always enforce every contest rule**.
+
+---
+
+## Verification Plan
+
+### Backend
+- No TypeScript errors (`tsc --noEmit`)
+- Cron job starts correctly on server boot
+- Socket events (`contest_started`, `contest_ended`, `leaderboard_update`) are emitted correctly
+- Registration works for both `upcoming` and `active` contests
+- `ContestStanding` updates correctly after accepted submissions
+- Arena access validation rejects unregistered and unauthenticated users
+
+### Frontend
+- No TypeScript errors (`tsc --noEmit`)
+- Countdown timer updates every second in list, detail, and arena pages
+- Arena works fully without page refresh after autosave restore
+- Autosave restores problem selection, language, and code after refresh
+- Socket reconnect automatically rejoins contest room
+- Live leaderboard updates without manual refresh
+- Registration state persists correctly across pages
+- Admin CRUD operations work end-to-end
+
+### Manual Verification Steps
+1. **Contest list**: Open `/contests` — see contests with countdown, participant count, and filter tabs.
+2. **Register**: Click an upcoming contest → register → see "Registered ✓" state. Re-login to confirm it persists.
+3. **Late registration**: Open an active contest → register → confirm late registration is allowed.
+4. **Active arena**: Click "Enter Arena" on active contest → see 3-column layout with timer, problems, leaderboard.
+5. **Inline code editor**: Click a problem → statement loads inline; write code, click Run → output shown in panel.
+6. **Autosave**: Refresh the arena page → confirm code, language, and selected problem are restored.
+7. **Live leaderboard**: Submit correct solution → leaderboard updates without page refresh.
+8. **Contest end**: Wait for/simulate contest end → editor becomes read-only, "Contest Ended" banner appears.
+9. **Admin tab**: Log in as admin → `/admin` → "Contests" tab → create a new contest → appears in list.
+10. **Cron auto-status**: Verify via DB that statuses flip correctly based on time.
+
+---
+
+## Implementation Requirements
+
+- Reuse the existing Monaco editor, submission APIs, authentication, Socket.IO infrastructure, and project architecture wherever possible.
+- Do not break the existing problem-solving workflow outside of contests.
+- Follow existing coding conventions; keep components modular and reusable.
+- Ensure the implementation is production-ready, scalable, performant, and secure.
+- Preserve backward compatibility with existing contests wherever possible.

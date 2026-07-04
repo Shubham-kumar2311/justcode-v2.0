@@ -1,15 +1,16 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import { Navigate } from 'react-router-dom';
-import { Shield, Activity, Users, Database, FileText } from 'lucide-react';
+import { Shield, Activity, Users, Database, FileText, Trophy } from 'lucide-react';
 import { AdminOverviewTab } from '../components/AdminOverviewTab';
 import { AdminUsersTab } from '../components/AdminUsersTab';
 import { AdminProblemsTab } from '../components/AdminProblemsTab';
 import { AdminAuditLogTab } from '../components/AdminAuditLogTab';
+import { AdminContestsTab } from '../components/AdminContestsTab';
 
 export const AdminDashboardPage: React.FC = () => {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'problems' | 'audit'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'problems' | 'contests' | 'audit'>('overview');
 
   // Authorization Check
   if (!user || user.role !== 'admin') {
@@ -54,6 +55,13 @@ export const AdminDashboardPage: React.FC = () => {
           >
             <FileText size={20} /> Audit Logs
           </button>
+          <button 
+            className={`btn ${activeTab === 'contests' ? 'btn-primary' : 'btn-secondary'}`}
+            style={{ justifyContent: 'flex-start', padding: '1rem' }}
+            onClick={() => setActiveTab('contests')}
+          >
+            <Trophy size={20} /> Contests
+          </button>
         </div>
 
         {/* Tab Content */}
@@ -62,6 +70,7 @@ export const AdminDashboardPage: React.FC = () => {
           {activeTab === 'users' && <AdminUsersTab />}
           {activeTab === 'problems' && <AdminProblemsTab />}
           {activeTab === 'audit' && <AdminAuditLogTab />}
+          {activeTab === 'contests' && <AdminContestsTab />}
         </div>
       </div>
     </div>

@@ -77,7 +77,7 @@ async function processSubmission(job: Job): Promise<void> {
       problemId: submission.problemId,
       isActive: true,
     });
-    
+
     const testcases = testcaseDoc?.hiddenTests || [];
 
     if (testcases.length === 0) {
@@ -106,7 +106,7 @@ async function processSubmission(job: Job): Promise<void> {
     emitStatus('JUDGING');
 
     let verdict: SubmissionStatus = 'ACCEPTED';
-    
+
     if (result.submissionStatus === 'Compilation Error') {
       verdict = 'COMPILATION_ERROR';
     } else {
@@ -131,7 +131,7 @@ async function processSubmission(job: Job): Promise<void> {
     submission.score = score;
     submission.totalTestcases = totalTestcases;
     submission.passedTestcases = passedTestcases;
-    
+
     submission.testCaseResults = result.testCaseResults.map((r: any, idx: number) => ({
       index: idx,
       input: typeof r.input === 'string' ? r.input : JSON.stringify(r.input),
@@ -148,10 +148,10 @@ async function processSubmission(job: Job): Promise<void> {
     if (verdict === 'ACCEPTED') {
       const { User } = await import('../features/users/user.model');
       const { Problem } = await import('../features/problems/problem.model');
-      
+
       const user = await User.findById(submission.userId);
       const problem = await Problem.findById(submission.problemId);
-      
+
       if (user && problem) {
         const { userStatsService } = await import('../features/users/userStats.service');
         await userStatsService.recordSolve(submission.userId, submission.problemId, problem.difficulty);
@@ -176,6 +176,22 @@ async function processSubmission(job: Job): Promise<void> {
       runtimeMs: result.runtimeMs || 0,
       memoryKB: result.memoryKB || 0,
     });
+
+    // ── Contest Standing Update ──────────────────────────────────────────────
+    // If this submission was made inside a contest, update the ContestStanding.
+    // We do this after emitting the status so the user gets their verdict fast.
+    try {
+      const { ContestSubmission } = await import('../features/contests/contestSubmission.model');
+      const { updateContestStandingAfterVerdict } = await import('../features/contests/contest.controller');
+
+      const contestSub = await ContestSubmission.findOne({ submissionId });
+      if (contestSub) {
+        await updateContestStandingAfterVerdict(contestSub._id.toString(), verdict);
+      }
+    } catch (contestErr) {
+      // Never crash the judge worker because of a contest update failure
+      logger.error('Failed to update contest standing after verdict', contestErr);
+    }
 
     logger.info(`Submission ${submissionId} judged: ${verdict} (${passedTestcases}/${totalTestcases})`);
   } catch (err: any) {

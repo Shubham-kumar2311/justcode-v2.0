@@ -24,7 +24,6 @@ export function initSocketIO(httpServer: HttpServer): SocketIOServer {
       origin: env.FRONTEND_URL,
       credentials: true,
     },
-    // Use long-polling as fallback for environments without WebSocket
     transports: ['websocket', 'polling'],
   });
 
@@ -55,12 +54,59 @@ export function initSocketIO(httpServer: HttpServer): SocketIOServer {
     const user = (socket as any).user as JwtPayload;
     const userRoom = `user:${user._id}`;
 
-    // Join personal room so we can emit targeted events
+    // Track which contest rooms this socket has joined so we can rejoin on reconnect
+    const contestRooms = new Set<string>();
+
+    // Join personal room so we can emit targeted events (e.g. submission updates)
     socket.join(userRoom);
-    logger.debug(`Socket connected: ${socket.id} → room ${userRoom}`);
+    logger.debug(`Socket connected: ${socket.id} → personal room ${userRoom}`);
+
+    /**
+     * join_room — client requests to join a contest broadcast room.
+     * Expected payload: room name string, e.g. "contest_<contestId>"
+     * Sends acknowledgement back so the client knows the join succeeded.
+     */
+    socket.on('join_room', (room: string, ack?: (res: { success: boolean }) => void) => {
+      if (typeof room !== 'string' || !room.trim()) {
+        if (typeof ack === 'function') ack({ success: false });
+        return;
+      }
+      socket.join(room);
+      // Track for reconnect restore
+      if (room.startsWith('contest_')) {
+        contestRooms.add(room);
+      }
+      logger.debug(`Socket ${socket.id} joined room: ${room}`);
+      if (typeof ack === 'function') ack({ success: true });
+    });
+
+    /**
+     * leave_room — client explicitly leaves a contest room (e.g. arena unmount).
+     */
+    socket.on('leave_room', (room: string, ack?: (res: { success: boolean }) => void) => {
+      if (typeof room !== 'string') {
+        if (typeof ack === 'function') ack({ success: false });
+        return;
+      }
+      socket.leave(room);
+      contestRooms.delete(room);
+      logger.debug(`Socket ${socket.id} left room: ${room}`);
+      if (typeof ack === 'function') ack({ success: true });
+    });
 
     socket.on('disconnect', () => {
       logger.debug(`Socket disconnected: ${socket.id}`);
+    });
+
+    /**
+     * On reconnect the client will re-emit join_room for any active rooms.
+     * This handler ensures previously tracked rooms are restored server-side.
+     */
+    socket.on('reconnect_rooms', () => {
+      for (const room of contestRooms) {
+        socket.join(room);
+        logger.debug(`Socket ${socket.id} re-joined room after reconnect: ${room}`);
+      }
     });
   });
 
@@ -70,7 +116,7 @@ export function initSocketIO(httpServer: HttpServer): SocketIOServer {
   redisSubscriber.subscribe('socket:emit').catch((e: any) => {
     logger.error('Failed to subscribe to socket:emit channel', e);
   });
-  
+
   redisSubscriber.on('message', (channel: string, message: string) => {
     if (channel === 'socket:emit') {
       try {
@@ -93,5 +139,13 @@ export function getIO(): SocketIOServer {
   if (!io) {
     throw new Error('Socket.IO not initialized. Call initSocketIO() first.');
   }
+  return io;
+}
+
+/**
+ * Safe version of getIO() — returns null instead of throwing.
+ * Use this in places where a missing Socket.IO instance should degrade gracefully.
+ */
+export function getIOSafely(): SocketIOServer | null {
   return io;
 }

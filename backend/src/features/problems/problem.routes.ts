@@ -31,6 +31,7 @@ router.put('/:id', requireAuth, requirePermission(Permission.MANAGE_PROBLEMS), v
 router.delete('/:id', requireAuth, requirePermission(Permission.MANAGE_PROBLEMS), validate(objectIdParamSchema, 'params'), problemController.deleteProblem);
 
 // Admin Routes (Testcase CRUD)
+router.get('/:id/testcases', requireAuth, requirePermission(Permission.MANAGE_PROBLEMS), validate(objectIdParamSchema, 'params'), problemController.getTestcases);
 router.post('/:id/testcases', requireAuth, requirePermission(Permission.MANAGE_PROBLEMS), validate(objectIdParamSchema, 'params'), problemController.createTestcase);
 router.put('/:id/testcases/:testcaseId', requireAuth, requirePermission(Permission.MANAGE_PROBLEMS), problemController.updateTestcase);
 router.delete('/:id/testcases/:testcaseId', requireAuth, requirePermission(Permission.MANAGE_PROBLEMS), problemController.deleteTestcase);

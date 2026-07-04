@@ -93,7 +93,7 @@ export async function compileCode(
         CpuQuota: 100000,
         PidsLimit: 32,
         ReadonlyRootfs: false,      // need writable FS for compilation output
-        Tmpfs: { '/sandbox': 'rw,nosuid,size=128m,mode=1777' },
+        Tmpfs: { '/sandbox': 'rw,exec,nosuid,size=128m,mode=1777' },
         CapDrop: ['ALL'],
         SecurityOpt: ['no-new-privileges'],
         NetworkMode: 'none',
