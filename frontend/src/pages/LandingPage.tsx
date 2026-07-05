@@ -1,273 +1,150 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Terminal, Trophy, BookOpen, Cpu, Code2, CheckCircle2, ArrowRight, Play } from 'lucide-react';
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
 
 export const LandingPage: React.FC = () => {
-  const navigate = useNavigate();
-
   return (
-    <div className="animate-fade-in" style={{ backgroundColor: '#0a0a0b', color: '#f8fafc', minHeight: '100vh', paddingBottom: '4rem' }}>
-      {/* Hero Section */}
-      <section className="container flex-center" style={{ flexDirection: 'column', textAlign: 'center', padding: '5rem 1.5rem 3rem', minHeight: '75vh' }}>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.4rem 1rem', background: '#18181b', borderRadius: '6px', border: '1px solid #27272a', marginBottom: '2.5rem' }}>
-          <span style={{ color: '#f8fafc', fontSize: '0.75rem', fontWeight: 600, fontFamily: 'var(--font-mono)', padding: '0.15rem 0.5rem', background: '#27272a', borderRadius: '4px', letterSpacing: '0.05em' }}>
-            ONLINE JUDGE v2.0
-          </span>
-          <span style={{ color: '#a1a1aa', fontSize: '0.85rem' }}>Competitive Programming & Algorithm Practice</span>
-        </div>
+    <div className="animate-fade-in" style={{ background: '#ffffff', minHeight: 'calc(100vh - 64px - 200px)', padding: '5rem 1.5rem 8rem', overflow: 'hidden' }}>
+      <div style={{ maxWidth: '1280px', margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: '5rem', alignItems: 'center' }}>
         
-        <h1 style={{ fontSize: '3.75rem', fontWeight: 700, letterSpacing: '-0.035em', marginBottom: '1.5rem', maxWidth: '850px', lineHeight: 1.15, color: '#f8fafc' }}>
-          Master Algorithms. <br />
-          <span style={{ color: '#cbd5e1', borderBottom: '2px solid #475569' }}>Write Clean Code. Win Contests.</span>
-        </h1>
-        
-        <p style={{ fontSize: '1.15rem', color: '#94a3b8', marginBottom: '2.5rem', maxWidth: '640px', lineHeight: 1.6 }}>
-          A robust online judge built for software engineers and competitive programmers. Practice hundreds of curated problems, evaluate time complexity, and climb the global leaderboard in a distraction-free, reliable environment.
-        </p>
-        
-        <div className="flex-center" style={{ gap: '1rem', flexWrap: 'wrap', marginBottom: '4.5rem' }}>
-          <Link 
-            to="/problems" 
-            className="btn" 
-            style={{ padding: '0.85rem 1.75rem', fontSize: '1.05rem', backgroundColor: '#f8fafc', color: '#0f172a', fontWeight: 600, border: '1px solid #ffffff', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '0.5rem', boxShadow: '0 4px 12px rgba(0,0,0,0.3)' }}
-          >
-            <Terminal size={18} />
-            Explore Problemset
-          </Link>
-          <Link 
-            to="/contests" 
-            className="btn" 
-            style={{ padding: '0.85rem 1.75rem', fontSize: '1.05rem', backgroundColor: '#18181b', color: '#f8fafc', fontWeight: 500, border: '1px solid #3f3f46', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
-          >
-            <Trophy size={18} />
-            View Contests
-          </Link>
+        {/* Left Column: Headline & Actions */}
+        <div>
+          {/* Top Pill Badge */}
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.4rem 1rem', background: '#f3f4f6', borderRadius: '9999px', border: '1px solid #e5e7eb', marginBottom: '2.5rem' }}>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#374151', display: 'inline-block' }}></span>
+            <span style={{ color: '#4b5563', fontSize: '0.875rem', fontWeight: 500 }}>Weekly Contest 412 starts in 2 days</span>
+          </div>
+
+          {/* Main Headline */}
+          <h1 style={{ fontSize: 'clamp(2.75rem, 5vw, 4.25rem)', fontWeight: 800, letterSpacing: '-0.04em', lineHeight: 1.1, color: '#111827', marginBottom: '1.5rem', fontFamily: 'var(--font-sans)' }}>
+            Master Coding.<br />
+            Build Your Future.
+          </h1>
+
+          {/* Subtitle */}
+          <p style={{ fontSize: '1.125rem', color: '#4b5563', lineHeight: 1.65, marginBottom: '2.5rem', maxWidth: '540px' }}>
+            Practice thousands of curated coding problems, compete in live contests, track your progress with detailed analytics, and prepare for technical interviews at the world&apos;s top companies.
+          </p>
+
+          {/* Action CTAs */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', marginBottom: '1.5rem' }}>
+            <Link 
+              to="/problems" 
+              style={{ background: '#111827', color: '#ffffff', padding: '0.85rem 1.75rem', borderRadius: '8px', fontWeight: 600, fontSize: '1rem', display: 'inline-flex', alignItems: 'center', gap: '0.6rem', textDecoration: 'none', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)' }}
+            >
+              Start Solving <ArrowRight size={18} />
+            </Link>
+            <Link 
+              to="/contests" 
+              style={{ background: '#ffffff', color: '#111827', padding: '0.85rem 1.75rem', borderRadius: '8px', fontWeight: 600, fontSize: '1rem', border: '1px solid #e5e7eb', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}
+            >
+              Explore Contests
+            </Link>
+          </div>
+
+          {/* Free note */}
+          <p style={{ fontSize: '0.875rem', color: '#6b7280' }}>
+            Free to start. No credit card required.
+          </p>
         </div>
 
-        {/* Stats Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.5rem', width: '100%', maxWidth: '960px', padding: '1.75rem 2rem', background: '#121214', border: '1px solid #27272a', borderRadius: '8px', textAlign: 'center' }}>
-          <StatBox number="500+" label="Curated Problems" />
-          <StatBox number="10+" label="Supported Languages" />
-          <StatBox number="< 30ms" label="Sandboxed Execution" />
-          <StatBox number="24/7" label="Automated Grading" />
-        </div>
-      </section>
-
-      {/* Featured Problemset Table */}
-      <section className="container" style={{ margin: '4rem auto 6rem', maxWidth: '1000px' }}>
-        <div className="flex-between" style={{ marginBottom: '1.5rem', alignItems: 'flex-end', flexWrap: 'wrap', gap: '1rem' }}>
-          <div>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#71717a', fontFamily: 'var(--font-mono)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              // FEATURED ARCHIVE
-            </span>
-            <h2 style={{ fontSize: '1.75rem', fontWeight: 700, color: '#f8fafc', marginTop: '0.25rem' }}>Classic Problemset</h2>
-          </div>
-          <Link to="/problems" style={{ fontSize: '0.9rem', color: '#cbd5e1', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.35rem', textDecoration: 'none' }}>
-            View All 500+ Problems <ArrowRight size={16} />
-          </Link>
-        </div>
-        
-        <div style={{ background: '#121214', border: '1px solid #27272a', borderRadius: '8px', overflow: 'hidden', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.2)' }}>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.95rem', minWidth: '600px' }}>
-              <thead>
-                <tr style={{ background: '#18181b', borderBottom: '1px solid #27272a', color: '#71717a', fontSize: '0.8rem', fontFamily: 'var(--font-mono)', textTransform: 'uppercase' }}>
-                  <th style={{ padding: '0.85rem 1.25rem', width: '80px' }}>#</th>
-                  <th style={{ padding: '0.85rem 1.25rem' }}>Title</th>
-                  <th style={{ padding: '0.85rem 1.25rem' }}>Category</th>
-                  <th style={{ padding: '0.85rem 1.25rem' }}>Difficulty</th>
-                  <th style={{ padding: '0.85rem 1.25rem', textAlign: 'right' }}>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                <ProblemRow id="101" title="Two Sum" category="Arrays & Hash Table" diff="Easy" diffColor="#10b981" navigate={navigate} />
-                <ProblemRow id="146" title="LRU Cache Design" category="Data Structures" diff="Medium" diffColor="#f59e0b" navigate={navigate} />
-                <ProblemRow id="207" title="Course Schedule" category="Graph Theory" diff="Medium" diffColor="#f59e0b" navigate={navigate} />
-                <ProblemRow id="295" title="Find Median from Data Stream" category="Heap / Priority Queue" diff="Hard" diffColor="#ef4444" navigate={navigate} />
-                <ProblemRow id="322" title="Coin Change Minimal" category="Dynamic Programming" diff="Medium" diffColor="#f59e0b" navigate={navigate} />
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      {/* Platform Architecture Section */}
-      <section style={{ backgroundColor: '#121214', padding: '5rem 0', borderTop: '1px solid #27272a', borderBottom: '1px solid #27272a', width: '100%' }}>
-        <div className="container">
-          <div style={{ textAlign: 'center', marginBottom: '4rem', maxWidth: '620px', margin: '0 auto 4rem auto' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#71717a', fontFamily: 'var(--font-mono)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              // PLATFORM ARCHITECTURE
-            </span>
-            <h2 style={{ fontSize: '2.25rem', fontWeight: 700, color: '#f8fafc', marginTop: '0.5rem' }}>Engineered for Performance & Rigor</h2>
-            <p style={{ color: '#94a3b8', fontSize: '1.05rem', marginTop: '0.75rem' }}>
-              Everything you need to master algorithmic thinking and technical interviews without distractions.
-            </p>
-          </div>
+        {/* Right Column: Code Editor Mockup + Floating Badges */}
+        <div style={{ position: 'relative', padding: '2rem 1.5rem' }}>
           
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '1.5rem' }}>
-            <ClassicCard 
-              icon={<Terminal size={22} color="#f8fafc" />}
-              title="Sandboxed Execution"
-              description="Powered by Judge0 infrastructure. Your code executes in isolated Docker containers with strict memory, CPU runtime, and security constraints."
-            />
-            <ClassicCard 
-              icon={<Cpu size={22} color="#f8fafc" />}
-              title="Multi-Language Judge"
-              description="Full support for C++, Java, Python, TypeScript, Rust, and Go. Compile with standard optimization flags (-O2) and precise benchmarking."
-            />
-            <ClassicCard 
-              icon={<Trophy size={22} color="#f8fafc" />}
-              title="Contests & ELO Rating"
-              description="Participate in timed virtual contests. Track your algorithmic growth with our responsive rating system and global leaderboards."
-            />
-            <ClassicCard 
-              icon={<BookOpen size={22} color="#f8fafc" />}
-              title="Structured Learning Paths"
-              description="Follow curated playlists designed by experienced engineers to master fundamental data structures and advanced algorithmic paradigms."
-            />
-            <ClassicCard 
-              icon={<Code2 size={22} color="#f8fafc" />}
-              title="Advanced Code Editor"
-              description="A responsive CodeMirror editor featuring syntax highlighting, vim/emacs keybindings, customizable themes, and instant test evaluation."
-            />
-            <ClassicCard 
-              icon={<CheckCircle2 size={22} color="#f8fafc" />}
-              title="Rigorous Test Cases"
-              description="Every submission is evaluated against comprehensive edge cases, large inputs, and time-limit checks to ensure algorithmic correctness."
-            />
-          </div>
-        </div>
-      </section>
+          {/* Main Code Editor Window */}
+          <div style={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '16px', overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.15), 0 0 1px 1px rgba(0,0,0,0.05)', position: 'relative', zIndex: 10 }}>
+            {/* Window Header */}
+            <div style={{ background: '#f9fafb', padding: '0.85rem 1.25rem', borderBottom: '1px solid #e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center' }}>
+                <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#d1d5db' }}></div>
+                <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#d1d5db' }}></div>
+                <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#d1d5db' }}></div>
+              </div>
+              <span style={{ fontSize: '0.85rem', color: '#6b7280', fontFamily: 'var(--font-mono)', fontWeight: 500 }}>two-sum.py</span>
+              <span style={{ fontSize: '0.75rem', background: '#e5e7eb', color: '#374151', padding: '0.2rem 0.7rem', borderRadius: '6px', fontWeight: 600 }}>Medium</span>
+            </div>
+            
+            {/* Problem Description */}
+            <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #f3f4f6', background: '#ffffff' }}>
+              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#111827', marginBottom: '0.35rem' }}>1. Two Sum</h3>
+              <p style={{ fontSize: '0.9rem', color: '#6b7280', lineHeight: 1.5 }}>
+                Given an array of integers, return indices of the two numbers that add up to a target.
+              </p>
+            </div>
 
-      {/* Terminal Showcase & CTA */}
-      <section className="container" style={{ padding: '6rem 1.5rem', textAlign: 'center' }}>
-        <div style={{ maxWidth: '780px', margin: '0 auto', background: '#121214', border: '1px solid #27272a', borderRadius: '8px', textAlign: 'left', overflow: 'hidden', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.5)' }}>
-          <div style={{ background: '#18181b', padding: '0.75rem 1.25rem', borderBottom: '1px solid #27272a', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-              <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#3f3f46' }}></div>
-              <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#3f3f46' }}></div>
-              <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#3f3f46' }}></div>
-              <span style={{ marginLeft: '0.75rem', fontSize: '0.8rem', color: '#71717a', fontFamily: 'var(--font-mono)' }}>bash - justcode-judge</span>
+            {/* Code Lines */}
+            <div style={{ padding: '1.5rem', background: '#ffffff', fontFamily: 'var(--font-mono)', fontSize: '0.875rem', lineHeight: 1.85, color: '#374151', overflowX: 'auto' }}>
+              <div style={{ display: 'flex' }}>
+                <span style={{ color: '#d1d5db', width: '2rem', userSelect: 'none', textAlign: 'right', paddingRight: '1rem', flexShrink: 0 }}>1</span>
+                <span><span style={{ color: '#2563eb', fontWeight: 600 }}>def</span> <span style={{ color: '#059669', fontWeight: 600 }}>two_sum</span>(nums, target):</span>
+              </div>
+              <div style={{ display: 'flex' }}>
+                <span style={{ color: '#d1d5db', width: '2rem', userSelect: 'none', textAlign: 'right', paddingRight: '1rem', flexShrink: 0 }}>2</span>
+                <span>    seen = &#123;&#125;</span>
+              </div>
+              <div style={{ display: 'flex' }}>
+                <span style={{ color: '#d1d5db', width: '2rem', userSelect: 'none', textAlign: 'right', paddingRight: '1rem', flexShrink: 0 }}>3</span>
+                <span>    <span style={{ color: '#2563eb', fontWeight: 600 }}>for</span> i, num <span style={{ color: '#2563eb', fontWeight: 600 }}>in</span> <span style={{ color: '#7c3aed' }}>enumerate</span>(nums):</span>
+              </div>
+              <div style={{ display: 'flex' }}>
+                <span style={{ color: '#d1d5db', width: '2rem', userSelect: 'none', textAlign: 'right', paddingRight: '1rem', flexShrink: 0 }}>4</span>
+                <span>        need = target - num</span>
+              </div>
+              <div style={{ display: 'flex' }}>
+                <span style={{ color: '#d1d5db', width: '2rem', userSelect: 'none', textAlign: 'right', paddingRight: '1rem', flexShrink: 0 }}>5</span>
+                <span>        <span style={{ color: '#2563eb', fontWeight: 600 }}>if</span> need <span style={{ color: '#2563eb', fontWeight: 600 }}>in</span> seen:</span>
+              </div>
+              <div style={{ display: 'flex' }}>
+                <span style={{ color: '#d1d5db', width: '2rem', userSelect: 'none', textAlign: 'right', paddingRight: '1rem', flexShrink: 0 }}>6</span>
+                <span>            <span style={{ color: '#2563eb', fontWeight: 600 }}>return</span> [seen[need], i]</span>
+              </div>
+              <div style={{ display: 'flex' }}>
+                <span style={{ color: '#d1d5db', width: '2rem', userSelect: 'none', textAlign: 'right', paddingRight: '1rem', flexShrink: 0 }}>7</span>
+                <span>        seen[num] = i</span>
+              </div>
             </div>
-            <span style={{ fontSize: '0.75rem', color: '#10b981', fontFamily: 'var(--font-mono)', display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 600 }}>
-              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#10b981', display: 'inline-block' }}></span>
-              ONLINE
-            </span>
-          </div>
-          <div style={{ padding: '1.75rem', fontFamily: 'var(--font-mono)', fontSize: '0.9rem', color: '#cbd5e1', lineHeight: 1.7, overflowX: 'auto' }}>
-            <div style={{ color: '#71717a' }}>// Example submission evaluation for Two Sum (C++17)</div>
-            <div><span style={{ color: '#f8fafc', fontWeight: 700 }}>$</span> justcode submit --problem=two-sum --lang=cpp</div>
-            <div style={{ color: '#94a3b8', marginTop: '0.5rem' }}>Compiling solution.cpp with g++ -O2 -std=c++17...</div>
-            <div style={{ color: '#10b981' }}>[✔] Build successful (0.34s)</div>
-            <div style={{ marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-              <div>[✔] Test Case #1 (Simple Array): <span style={{ color: '#10b981', fontWeight: 600 }}>PASSED</span> <span style={{ color: '#71717a' }}>(1ms, 1.3MB)</span></div>
-              <div>[✔] Test Case #2 (Negative Numbers): <span style={{ color: '#10b981', fontWeight: 600 }}>PASSED</span> <span style={{ color: '#71717a' }}>(1ms, 1.3MB)</span></div>
-              <div>[✔] Test Case #3 (Large Stress Test): <span style={{ color: '#10b981', fontWeight: 600 }}>PASSED</span> <span style={{ color: '#71717a' }}>(4ms, 1.8MB)</span></div>
-            </div>
-            <div style={{ marginTop: '1.25rem', padding: '0.85rem 1rem', background: '#18181b', borderLeft: '3px solid #10b981', color: '#f8fafc', fontWeight: 600, fontSize: '0.85rem', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <span>STATUS: ACCEPTED</span>
-              <span style={{ color: '#a1a1aa' }}>Runtime: <strong style={{ color: '#f8fafc' }}>2ms</strong> (Beats 96.4%)</span>
-              <span style={{ color: '#a1a1aa' }}>Memory: <strong style={{ color: '#f8fafc' }}>1.5MB</strong></span>
+
+            {/* Window Footer */}
+            <div style={{ background: '#f9fafb', padding: '0.85rem 1.5rem', borderTop: '1px solid #e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.875rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#6b7280' }}>
+                <CheckCircle2 size={16} color="#10b981" />
+                <span><strong style={{ color: '#374151' }}>Accepted</strong> · 52 ms · Beats 94.2%</span>
+              </div>
+              <span style={{ color: '#6b7280', fontFamily: 'var(--font-mono)', fontSize: '0.8rem' }}>Python 3</span>
             </div>
           </div>
+
+          {/* Floating Badge 1: Top Left */}
+          <div style={{ position: 'absolute', top: '10%', left: '-15px', zIndex: 20, background: '#ffffff', border: '1px solid #f3f4f6', padding: '0.65rem 1.15rem', borderRadius: '9999px', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', fontWeight: 600, color: '#111827' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, color: '#111827' }}>&lt;/&gt;</span>
+            <span>10,000+ Problems</span>
+          </div>
+
+          {/* Floating Badge 2: Middle Right */}
+          <div style={{ position: 'absolute', top: '40%', right: '-20px', zIndex: 20, background: '#ffffff', border: '1px solid #f3f4f6', padding: '0.65rem 1.15rem', borderRadius: '9999px', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', fontWeight: 600, color: '#111827' }}>
+            <span style={{ color: '#4b5563' }}>&#128264;</span>
+            <span>1M+ Submissions</span>
+          </div>
+
+          {/* Floating Badge 3: Bottom Left */}
+          <div style={{ position: 'absolute', bottom: '25%', left: '-10px', zIndex: 20, background: '#ffffff', border: '1px solid #f3f4f6', padding: '0.65rem 1.15rem', borderRadius: '9999px', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', fontWeight: 600, color: '#111827' }}>
+            <span>&#127942;</span>
+            <span>Weekly Contests</span>
+          </div>
+
+          {/* Floating Badge 4: Bottom Right */}
+          <div style={{ position: 'absolute', bottom: '-15px', right: '15px', zIndex: 20, background: '#ffffff', border: '1px solid #f3f4f6', padding: '0.65rem 1.15rem', borderRadius: '9999px', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', fontWeight: 600, color: '#111827' }}>
+            <span>&#10024;</span>
+            <span>AI Hints</span>
+          </div>
+
         </div>
-        
-        <div style={{ marginTop: '4.5rem' }}>
-          <h3 style={{ fontSize: '2rem', fontWeight: 700, color: '#f8fafc', marginBottom: '1rem' }}>Ready to start your practice?</h3>
-          <p style={{ color: '#94a3b8', marginBottom: '2rem', fontSize: '1.1rem' }}>Join thousands of developers mastering algorithms and data structures.</p>
-          <Link 
-            to="/signup" 
-            className="btn" 
-            style={{ padding: '0.85rem 2.25rem', fontSize: '1.05rem', backgroundColor: '#f8fafc', color: '#0f172a', fontWeight: 600, border: '1px solid #ffffff', borderRadius: '6px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
-          >
-            Create Free Account <ArrowRight size={18} />
-          </Link>
-        </div>
-      </section>
-    </div>
-  );
-};
 
-const StatBox = ({ number, label }: { number: string; label: string }) => (
-  <div style={{ padding: '0.5rem' }}>
-    <div style={{ fontSize: '2rem', fontWeight: 700, color: '#f8fafc', fontFamily: 'var(--font-mono)', marginBottom: '0.25rem' }}>
-      {number}
-    </div>
-    <div style={{ fontSize: '0.875rem', color: '#94a3b8', fontWeight: 500 }}>
-      {label}
-    </div>
-  </div>
-);
-
-const ProblemRow = ({ id, title, category, diff, diffColor, navigate }: { id: string; title: string; category: string; diff: string; diffColor: string; navigate: (path: string) => void }) => {
-  const [hovered, setHovered] = useState(false);
-  return (
-    <tr 
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{ 
-        borderBottom: '1px solid #27272a', 
-        backgroundColor: hovered ? '#18181b' : 'transparent', 
-        transition: 'background-color 0.15s ease',
-        cursor: 'pointer' 
-      }}
-      onClick={() => navigate('/problems')}
-    >
-      <td style={{ padding: '1rem 1.25rem', fontFamily: 'var(--font-mono)', color: '#71717a', fontSize: '0.85rem' }}>{id}</td>
-      <td style={{ padding: '1rem 1.25rem', fontWeight: 600, color: '#f8fafc' }}>{title}</td>
-      <td style={{ padding: '1rem 1.25rem', color: '#a1a1aa' }}>{category}</td>
-      <td style={{ padding: '1rem 1.25rem' }}>
-        <span style={{ color: diffColor, fontWeight: 600, fontSize: '0.85rem' }}>{diff}</span>
-      </td>
-      <td style={{ padding: '1rem 1.25rem', textAlign: 'right' }}>
-        <button 
-          onClick={(e) => { e.stopPropagation(); navigate('/problems'); }}
-          style={{ 
-            background: hovered ? '#27272a' : 'transparent', 
-            border: '1px solid #3f3f46', 
-            color: '#f8fafc', 
-            padding: '0.35rem 0.85rem', 
-            borderRadius: '4px', 
-            fontSize: '0.8rem', 
-            fontWeight: 500, 
-            cursor: 'pointer',
-            transition: 'all 0.15s ease',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.35rem'
-          }}
-        >
-          <Play size={12} /> Solve
-        </button>
-      </td>
-    </tr>
-  );
-};
-
-const ClassicCard = ({ icon, title, description }: { icon: React.ReactNode; title: string; description: string }) => {
-  const [hovered, setHovered] = useState(false);
-  return (
-    <div 
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{ 
-        padding: '2rem', 
-        backgroundColor: '#18181b', 
-        border: `1px solid ${hovered ? '#52525b' : '#27272a'}`, 
-        borderRadius: '8px',
-        transition: 'all 0.2s ease',
-        transform: hovered ? 'translateY(-2px)' : 'none',
-        boxShadow: hovered ? '0 10px 15px -3px rgba(0, 0, 0, 0.4)' : 'none'
-      }}
-    >
-      <div style={{ marginBottom: '1.25rem', padding: '0.75rem', background: '#27272a', display: 'inline-flex', borderRadius: '6px', border: '1px solid #3f3f46' }}>
-        {icon}
       </div>
-      <h3 style={{ fontSize: '1.2rem', fontWeight: 600, marginBottom: '0.75rem', color: '#f8fafc' }}>{title}</h3>
-      <p style={{ color: '#94a3b8', lineHeight: 1.6, fontSize: '0.95rem' }}>{description}</p>
     </div>
   );
 };
 
 export default LandingPage;
+
 

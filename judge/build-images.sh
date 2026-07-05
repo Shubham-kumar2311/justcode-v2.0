@@ -9,7 +9,7 @@ IMAGES_DIR="$SCRIPT_DIR/images"
 
 LANGUAGES=(cpp c java python node)
 
-echo "Building JUST-CODE judge images..."
+echo "Building JUSTCODE judge images..."
 
 for lang in "${LANGUAGES[@]}"; do
   echo ""

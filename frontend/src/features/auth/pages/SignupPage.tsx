@@ -52,7 +52,7 @@ export const SignupPage: React.FC = () => {
       <div className="glass-card" style={{ width: '100%', maxWidth: '400px', padding: '2.5rem' }}>
         <h1 style={{ fontSize: '1.875rem', marginBottom: '0.5rem', textAlign: 'center' }}>Create Account</h1>
         <p style={{ color: 'var(--text-secondary)', textAlign: 'center', marginBottom: '2rem' }}>
-          Join JUST-CODE and start solving
+          Join JUSTCODE and start solving
         </p>
 
         {error && (

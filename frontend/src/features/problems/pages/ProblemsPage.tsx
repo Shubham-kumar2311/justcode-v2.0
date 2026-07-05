@@ -113,6 +113,10 @@ export const ProblemsPage: React.FC = () => {
     queryFn: () => api.get(`/users/${user?._id}/stats`).then(r => r.data),
     enabled: !!user?._id,
   });
+
+  console.log('DEBUG STATS - User ID:', user?._id);
+  console.log('DEBUG STATS - statsData:', statsData);
+
   const solvedIds: string[] = (statsData?.stats?.solvedProblems || []).map((id: any) => id.toString());
   const totalSolved = statsData?.stats?.totalSolved || 0;
   const totalCount = data?.total || (statsData?.totalProblems ? (statsData.totalProblems.easy + statsData.totalProblems.medium + statsData.totalProblems.hard) : 3977);
@@ -188,7 +192,7 @@ export const ProblemsPage: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: showFilters || difficulty || topic ? 'rgba(99, 102, 241, 0.15)' : 'var(--bg-secondary)',
+              background: showFilters || difficulty || topic ? 'rgba(0, 0, 0, 0.06)' : 'var(--bg-secondary)',
               border: `1px solid ${showFilters || difficulty || topic ? 'var(--accent-primary)' : 'var(--border-color)'}`,
               color: showFilters || difficulty || topic ? 'var(--accent-primary)' : 'var(--text-primary)',
             }}
@@ -201,14 +205,21 @@ export const ProblemsPage: React.FC = () => {
         {/* Right Controls: Solved Progress & Random Problem */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', color: 'var(--text-secondary)', fontSize: '0.9rem', fontWeight: 500 }}>
-            <div style={{
-              width: '18px',
-              height: '18px',
-              borderRadius: '50%',
-              border: '3px solid var(--success)',
-              borderRightColor: 'var(--border-color)',
-              display: 'inline-block'
-            }} />
+            <svg width="20" height="20" viewBox="0 0 24 24" style={{ transform: 'rotate(-90deg)' }}>
+              <circle cx="12" cy="12" r="10" fill="none" stroke="var(--border-color)" strokeWidth="4" />
+              <circle 
+                cx="12" 
+                cy="12" 
+                r="10" 
+                fill="none" 
+                stroke="var(--success)" 
+                strokeWidth="4" 
+                strokeDasharray="62.83" 
+                strokeDashoffset={totalCount > 0 ? 62.83 - (62.83 * (totalSolved / totalCount)) : 62.83}
+                strokeLinecap="round"
+                style={{ transition: 'stroke-dashoffset 0.5s ease' }}
+              />
+            </svg>
             <span><strong style={{ color: 'var(--text-primary)' }}>{totalSolved}/{totalCount}</strong> Solved</span>
           </div>
 
@@ -292,7 +303,7 @@ export const ProblemsPage: React.FC = () => {
                   transition: 'background-color 0.15s',
                   cursor: 'pointer',
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(99, 102, 241, 0.08)'; }}
+                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(0, 0, 0, 0.04)'; }}
                 onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = idx % 2 === 0 ? 'var(--bg-secondary)' : 'transparent'; }}
               >
                 {/* Left: Status & Title */}

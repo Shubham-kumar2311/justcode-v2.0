@@ -44,7 +44,7 @@ export const env: EnvConfig = {
   AI_API_KEY: getEnvVar('AI_API_KEY', ''),
   AI_API_HOST: getEnvVar('AI_API_HOST', 'chatgpt-42.p.rapidapi.com'),
   OPENROUTER_API_KEY: getEnvVar('OPENROUTER_API_KEY', ''),
-  OPENROUTER_MODEL: getEnvVar('OPENROUTER_MODEL', 'google/gemini-2.0-flash-exp:free'),
+  OPENROUTER_MODEL: getEnvVar('OPENROUTER_MODEL', 'openai/gpt-oss-120b:free'),
   FRONTEND_URL: getEnvVar('FRONTEND_URL', 'http://localhost:5173'),
   EXECUTION_PROVIDER: getEnvVar('EXECUTION_PROVIDER', 'judge0') as 'judge0' | 'docker',
   AI_PROVIDER: getEnvVar('AI_PROVIDER', 'openrouter') as 'rapidapi' | 'openai' | 'openrouter',

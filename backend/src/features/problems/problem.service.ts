@@ -38,7 +38,17 @@ export class ProblemService {
     }
     
     if (search) {
-      filter.$text = { $search: search }; // Using text index for search
+      const trimmedSearch = search.trim();
+      if (/^\d+$/.test(trimmedSearch)) {
+        const numVal = parseInt(trimmedSearch, 10);
+        filter.$or = [
+          { frontendId: numVal },
+          { frontendId: { $gte: numVal * 10, $lt: (numVal + 1) * 10 } },
+          { frontendId: { $gte: numVal * 100, $lt: (numVal + 1) * 100 } }
+        ];
+      } else {
+        filter.$text = { $search: search }; // Using text index for search
+      }
     }
 
     // Parse sort param: '-difficulty' → { difficulty: -1 }, 'acceptanceRate' → { acceptanceRate: 1 }
@@ -78,8 +88,9 @@ export class ProblemService {
   /**
    * Fetches a single problem by ID.
    * If userId is provided, also calculates the user's status for this problem.
+   * If contestId is provided, redacts hints to prevent cheating.
    */
-  public async getProblemById(problemId: string, userId?: string) {
+  public async getProblemById(problemId: string, userId?: string, contestId?: string) {
     const cacheKey = `problem:${problemId}`;
     let problem = await Cache.get<any>(cacheKey);
 
@@ -89,6 +100,13 @@ export class ProblemService {
         throw new NotFoundError('Problem');
       }
       await Cache.set(cacheKey, problem, 600); // 10 minutes
+    }
+
+    if (contestId && problem.hints) {
+      // Redact hints if accessed in contest mode
+      const redactedProblem = JSON.parse(JSON.stringify(problem));
+      delete redactedProblem.hints;
+      problem = redactedProblem;
     }
 
     let userStatus = { status: 'NotAttempted', code: null as string | null, language: null as string | null };

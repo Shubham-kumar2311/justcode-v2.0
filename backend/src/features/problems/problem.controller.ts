@@ -19,8 +19,9 @@ export class ProblemController {
     try {
       const { id } = req.params;
       const userId = req.user?._id;
+      const { contestId } = req.query;
       
-      const result = await problemService.getProblemById(id, userId);
+      const result = await problemService.getProblemById(id, userId, contestId as string);
       
       res.status(200).json({
         success: true,

@@ -79,9 +79,10 @@ export const ProblemDetailPage: React.FC = () => {
 
   // ─── Problem query ────────────────────────────────────────────────────────
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['problem', id],
+    queryKey: ['problem', id, contestId],
     queryFn: async () => {
-      const response = await api.get(`/problems/${id}`);
+      const url = contestId ? `/problems/${id}?contestId=${contestId}` : `/problems/${id}`;
+      const response = await api.get(url);
       return response.data;
     },
   });
@@ -96,6 +97,14 @@ export const ProblemDetailPage: React.FC = () => {
     },
     enabled: !!user && !!id,
   });
+
+  // ─── User Stats query ─────────────────────────────────────────────────────
+  const { data: statsData } = useQuery({
+    queryKey: ['user-stats', user?._id],
+    queryFn: () => api.get(`/users/${user?._id}/stats`).then(r => r.data),
+    enabled: !!user?._id,
+  });
+  const isSolved = statsData?.stats?.solvedProblems?.includes(id) || false;
 
   const bookmarkMutation = useMutation({
     mutationFn: async () => api.post(`/bookmarks/${id}`),
@@ -212,6 +221,35 @@ export const ProblemDetailPage: React.FC = () => {
     }
   };
 
+  const [terminalHeight, setTerminalHeight] = useState(260);
+  const isDraggingRef = useRef(false);
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isDraggingRef.current) return;
+      const windowHeight = window.innerHeight - 64; // subtract navbar
+      const newHeight = window.innerHeight - e.clientY;
+      if (newHeight >= 40 && newHeight <= windowHeight - 120) {
+        setTerminalHeight(newHeight);
+      }
+    };
+
+    const handleMouseUp = () => {
+      if (isDraggingRef.current) {
+        isDraggingRef.current = false;
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+      }
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, []);
+
   // ─── Real-time submission updates ─────────────────────────────────────────
   useEffect(() => {
     if (!submissionUpdate) return;
@@ -239,6 +277,32 @@ export const ProblemDetailPage: React.FC = () => {
       setExecutionResult({ status, isIntermediate: true });
     }
   }, [submissionUpdate, activeSubmissionId, id, contestId, queryClient]);
+
+  // ─── Polling fallback for active submission ─────────────────────────────────
+  useEffect(() => {
+    if (!activeSubmissionId) return;
+
+    const pollInterval = setInterval(async () => {
+      try {
+        const res = await api.get(`/submissions/${activeSubmissionId}/result`);
+        const sub = res.data?.submission;
+        if (sub && (isTerminalStatus(sub.status) || isTerminalStatus(sub.verdict))) {
+          clearInterval(pollInterval);
+          setExecutionResult(sub);
+          setIsExecuting(false);
+          setActiveSubmissionId(null);
+          queryClient.invalidateQueries({ queryKey: ['problem-submissions', id] });
+          queryClient.invalidateQueries({ queryKey: ['problem-submissions', id, contestId] });
+        } else if (sub && sub.status) {
+          setExecutionResult({ status: sub.status, isIntermediate: true });
+        }
+      } catch (err) {
+        // Silent catch during polling
+      }
+    }, 2000);
+
+    return () => clearInterval(pollInterval);
+  }, [activeSubmissionId, id, contestId, queryClient]);
 
   // ─── Run / Submit handlers ─────────────────────────────────────────────────
   const handleRunCode = async (submit: boolean = false) => {
@@ -334,7 +398,7 @@ export const ProblemDetailPage: React.FC = () => {
             </button>
           </div>
           <div className="pane-content" style={{ overflowY: 'auto', flex: 1 }}>
-            {activeTab === 'description' && problem && <ProblemDescription problem={problem} />}
+            {activeTab === 'description' && problem && <ProblemDescription problem={problem} isSolved={isSolved} isContestMode={isContestMode} />}
             {!isContestMode && activeTab === 'discussions' && problem && <DiscussionsTab problemId={problem._id} />}
             {activeTab === 'submissions' && problem && <SubmissionsTab problemId={problem._id} contestId={contestId || undefined} />}
           </div>
@@ -430,12 +494,42 @@ export const ProblemDetailPage: React.FC = () => {
           </div>
 
           {/* Editor Area */}
-          <div style={{ flex: 6, overflow: 'hidden' }}>
+          <div style={{ flex: 1, overflow: 'hidden', minHeight: '120px', display: 'flex', flexDirection: 'column', position: 'relative' }}>
             <CodeEditor code={code} language={language} onChange={setCode} />
           </div>
 
+          {/* Horizontal Splitter / Resizer */}
+          <div
+            onMouseDown={(e) => {
+              e.preventDefault();
+              isDraggingRef.current = true;
+              document.body.style.cursor = 'row-resize';
+              document.body.style.userSelect = 'none';
+            }}
+            onDoubleClick={() => setTerminalHeight(terminalHeight <= 50 ? 260 : 40)}
+            title="Drag up/down to resize terminal, or double-click to collapse/expand"
+            style={{
+              height: '8px',
+              background: 'var(--bg-surface)',
+              borderTop: '1px solid var(--border-color)',
+              borderBottom: '1px solid var(--border-color)',
+              cursor: 'row-resize',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              transition: 'background-color 0.15s',
+              zIndex: 10,
+              userSelect: 'none',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = '#e5e7eb'; }}
+            onMouseLeave={(e) => { if (!isDraggingRef.current) e.currentTarget.style.background = 'var(--bg-surface)'; }}
+          >
+            {/* Grab grip indicator */}
+            <div style={{ width: '36px', height: '3px', background: '#9ca3af', borderRadius: '2px' }} />
+          </div>
+
           {/* Terminal Area */}
-          <div style={{ flex: 4, overflow: 'hidden' }}>
+          <div style={{ height: `${terminalHeight}px`, minHeight: '40px', maxHeight: '80%', overflow: 'hidden', display: 'flex', flexDirection: 'column', transition: isDraggingRef.current ? 'none' : 'height 0.2s ease' }}>
             <Terminal
               executionResult={executionResult}
               isExecuting={isExecuting}
@@ -443,6 +537,7 @@ export const ProblemDetailPage: React.FC = () => {
               language={language}
               problemDescription={data.problem.description}
               inputFormat={data.problem.input_form}
+              isContestMode={isContestMode}
             />
           </div>
         </div>

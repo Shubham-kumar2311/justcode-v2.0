@@ -28,16 +28,16 @@ async function seed() {
       functionName: 'twoSum',
       returnType: 'int[]',
       parameters: [
-        { name: 'nums', type: 'int[]' },
-        { name: 'target', type: 'int' }
+        { name: 'nums', type: 'long[]' },
+        { name: 'target', type: 'long' }
       ],
       requiredHelpers: []
     } as any;
     
     // Set snippet
     problem.codeSnippets.set('javascript', 'function twoSum(nums, target) {\n    \n}');
-    problem.codeSnippets.set('cpp', 'class Solution {\npublic:\n    vector<int> twoSum(vector<int>& nums, int target) {\n        \n    }\n};');
-    problem.codeSnippets.set('java', 'class Solution {\n    public int[] twoSum(int[] nums, int target) {\n        \n    }\n}');
+    problem.codeSnippets.set('cpp', 'class Solution {\npublic:\n    vector<int> twoSum(vector<long long>& nums, long long target) {\n        \n    }\n};');
+    problem.codeSnippets.set('java', 'class Solution {\n    public int[] twoSum(long[] nums, long target) {\n        \n    }\n}');
     problem.codeSnippets.set('python', 'class Solution:\n    def twoSum(self, nums, target):\n        pass');
 
     await problem.save();

@@ -40,11 +40,15 @@ const difficultyColor = (diff?: string) => {
 
 const typeIcon = (type: string) => {
   switch (type) {
-    case 'problem': return <Hash size={13} style={{ flexShrink: 0 }} />;
+    case 'problem': return null;
     case 'topic': return <Tag size={13} style={{ flexShrink: 0 }} />;
     case 'company': return <Building2 size={13} style={{ flexShrink: 0 }} />;
     default: return null;
   }
+};
+
+const cleanLabel = (label: string) => {
+  return label.replace(/^(\d+\.\s*)+/, '');
 };
 
 export const SearchBar: React.FC<SearchBarProps> = ({
@@ -224,9 +228,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               }}
               onMouseEnter={() => setActiveIndex(idx)}
             >
-              <span style={{ color: 'var(--text-muted)' }}>{typeIcon(item.type)}</span>
+              {typeIcon(item.type) && <span style={{ color: 'var(--text-muted)' }}>{typeIcon(item.type)}</span>}
               <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {(item.type === 'problem' && (item.frontendId ?? item.id ?? item.frontend_id)) ? `${item.frontendId ?? item.id ?? item.frontend_id}. ` : ''}{item.label}
+                {(item.type === 'problem' && (item.frontendId ?? item.id ?? item.frontend_id)) ? `${item.frontendId ?? item.id ?? item.frontend_id}. ` : ''}{cleanLabel(item.label)}
               </span>
               {item.type === 'problem' && item.difficulty && (
                 <span style={{ fontSize: '0.7rem', color: difficultyColor(item.difficulty), flexShrink: 0 }}>

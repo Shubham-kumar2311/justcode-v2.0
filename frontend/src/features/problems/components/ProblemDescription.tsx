@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import DOMPurify from 'dompurify';
+import { CheckCircle2 } from 'lucide-react';
 
 interface Problem {
   id?: number;
@@ -16,6 +17,8 @@ interface Problem {
 
 interface Props {
   problem: Problem;
+  isSolved?: boolean;
+  isContestMode?: boolean;
 }
 
 function parseExample(ex: any) {
@@ -76,7 +79,7 @@ function formatAlgorithmicText(text: string): string {
   return str;
 }
 
-export const ProblemDescription: React.FC<Props> = ({ problem }) => {
+export const ProblemDescription: React.FC<Props> = ({ problem, isSolved, isContestMode }) => {
   const sanitizedDescription = useMemo(() => {
     if (!problem.description) return '';
     let desc = problem.description;
@@ -99,6 +102,7 @@ export const ProblemDescription: React.FC<Props> = ({ problem }) => {
     <div style={{ padding: '1.5rem', overflowY: 'auto', height: '100%', color: 'var(--text-primary)' }}>
       <h1 style={{ fontSize: '1.5rem', marginBottom: '0.5rem', color: 'var(--text-primary)' }}>
         {(problem.frontendId ?? problem.id ?? problem.frontend_id) ? `${problem.frontendId ?? problem.id ?? problem.frontend_id}. ` : ''}{problem.title}
+        {isSolved && <CheckCircle2 size={24} color="var(--success)" style={{ display: 'inline', marginLeft: '12px', verticalAlign: 'text-bottom' }} />}
       </h1>
       <div style={{ 
         display: 'inline-block', 
@@ -190,7 +194,7 @@ export const ProblemDescription: React.FC<Props> = ({ problem }) => {
         </>
       )}
 
-      {problem.hints && problem.hints.length > 0 && (
+      {!isContestMode && problem.hints && problem.hints.length > 0 && (
         <div style={{ marginTop: '2rem' }}>
           <h3 style={{ fontSize: '1.125rem', marginBottom: '1rem', color: 'var(--text-primary)' }}>Hints</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>

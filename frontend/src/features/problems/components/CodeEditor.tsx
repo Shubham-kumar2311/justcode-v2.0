@@ -42,7 +42,7 @@ export const CodeEditor: React.FC<Props> = ({ code, language, onChange }) => {
   };
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ height: '100%', width: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 0 }}>
       <CodeMirror
         value={code}
         height="100%"
@@ -57,7 +57,7 @@ export const CodeEditor: React.FC<Props> = ({ code, language, onChange }) => {
           autocompletion: true,
           tabSize: settings?.editorTabSize || 2
         }}
-        style={{ flex: 1, fontSize: `${fontSize}px`, fontFamily: 'var(--font-mono)' }}
+        style={{ flex: 1, overflow: 'auto', minHeight: 0, height: '100%', fontSize: `${fontSize}px`, fontFamily: 'var(--font-mono)' }}
       />
     </div>
   );

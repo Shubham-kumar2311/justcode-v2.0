@@ -204,23 +204,70 @@ export class SearchService {
 
     const results: AutocompleteResult[] = [];
 
-    // ── Problem title prefix matches ─────────────────────────────────────
-    const titleMatches = await Problem.find({
-      title: { $regex: `^${normalizedPrefix}`, $options: 'i' },
-    })
-      .select('frontendId title difficulty _id')
-      .limit(5)
-      .lean();
+    // ── Problem numeric question number (frontendId) matches ─────────────
+    if (/^\d+/.test(normalizedPrefix)) {
+      const numPrefix = parseInt(normalizedPrefix.replace(/\D/g, ''), 10);
+      if (!isNaN(numPrefix)) {
+        // Exact match first
+        const exactMatch = await Problem.findOne({ frontendId: numPrefix })
+          .select('frontendId title difficulty _id')
+          .lean();
+        if (exactMatch) {
+          results.push({
+            type: 'problem',
+            label: `${exactMatch.frontendId}. ${exactMatch.title}`,
+            value: exactMatch.title,
+            frontendId: exactMatch.frontendId,
+            difficulty: exactMatch.difficulty,
+            problemId: (exactMatch._id as any).toString(),
+          });
+        }
 
-    for (const p of titleMatches) {
-      results.push({
-        type: 'problem',
-        label: `${p.frontendId}. ${p.title}`,
-        value: p.title,
-        frontendId: p.frontendId,
-        difficulty: p.difficulty,
-        problemId: (p._id as any).toString(),
-      });
+        // Prefix matches (e.g. if user typed "1", match 10-19 up to limit)
+        const prefixMatches = await Problem.find({
+          frontendId: { $gte: numPrefix * 10, $lt: (numPrefix + 1) * 10 },
+          _id: { $ne: exactMatch?._id },
+        })
+          .select('frontendId title difficulty _id')
+          .limit(5 - results.length)
+          .lean();
+
+        for (const p of prefixMatches) {
+          results.push({
+            type: 'problem',
+            label: `${p.frontendId}. ${p.title}`,
+            value: p.title,
+            frontendId: p.frontendId,
+            difficulty: p.difficulty,
+            problemId: (p._id as any).toString(),
+          });
+        }
+      }
+    }
+
+    // ── Problem title prefix matches ─────────────────────────────────────
+    if (results.length < 5) {
+      const titleQuery = normalizedPrefix.replace(/^(\d+\.\s*)+/, '').trim();
+      if (titleQuery.length > 0) {
+        const titleMatches = await Problem.find({
+          title: { $regex: `^${titleQuery}`, $options: 'i' },
+          _id: { $nin: results.map((r) => r.problemId).filter(Boolean) },
+        })
+          .select('frontendId title difficulty _id')
+          .limit(5 - results.length)
+          .lean();
+
+        for (const p of titleMatches) {
+          results.push({
+            type: 'problem',
+            label: `${p.frontendId}. ${p.title}`,
+            value: p.title,
+            frontendId: p.frontendId,
+            difficulty: p.difficulty,
+            problemId: (p._id as any).toString(),
+          });
+        }
+      }
     }
 
     // ── Topic matches ─────────────────────────────────────────────────────

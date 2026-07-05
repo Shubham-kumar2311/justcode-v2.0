@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Play, Square, RotateCcw } from 'lucide-react';
+import { Play, Pause, RotateCcw, Timer } from 'lucide-react';
 
 export const Stopwatch: React.FC = () => {
   const [time, setTime] = useState(0);
@@ -22,30 +22,86 @@ export const Stopwatch: React.FC = () => {
     const minutes = Math.floor((ms % 3600000) / 60000);
     const seconds = Math.floor((ms % 60000) / 1000);
 
-    return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+    if (hours > 0) {
+      return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+    }
+    return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
   };
 
   return (
-    <div className="flex-center" style={{ gap: '1rem', padding: '0.5rem 1rem', background: 'var(--bg-surface)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.25rem', fontWeight: 600, color: 'var(--accent-primary)', minWidth: '100px', textAlign: 'center' }}>
-        {formatTime(time)}
+    <div
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '0.5rem',
+        padding: '0.25rem 0.65rem',
+        background: isRunning ? 'rgba(16, 185, 129, 0.08)' : '#f3f4f6',
+        border: `1px solid ${isRunning ? 'rgba(16, 185, 129, 0.3)' : '#e5e7eb'}`,
+        borderRadius: '20px',
+        transition: 'all 0.2s ease',
+        userSelect: 'none',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: isRunning ? '#059669' : '#4b5563' }}>
+        <Timer size={13} strokeWidth={2.2} />
+        <span style={{
+          fontFamily: 'var(--font-mono)',
+          fontSize: '0.82rem',
+          fontWeight: 600,
+          letterSpacing: '0.02em',
+          minWidth: time >= 3600000 ? '58px' : '38px',
+          textAlign: 'center',
+          fontVariantNumeric: 'tabular-nums',
+        }}>
+          {formatTime(time)}
+        </span>
       </div>
-      <div className="flex-center" style={{ gap: '0.5rem' }}>
-        <button 
-          onClick={() => setIsRunning(!isRunning)} 
-          style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: isRunning ? 'var(--warning)' : 'var(--success)' }}
-          title={isRunning ? "Pause" : "Start"}
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', borderLeft: '1px solid #d1d5db', paddingLeft: '0.4rem' }}>
+        <button
+          onClick={() => setIsRunning(!isRunning)}
+          style={{
+            background: 'transparent',
+            border: 'none',
+            cursor: 'pointer',
+            color: isRunning ? '#d97706' : '#059669',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '2px',
+            borderRadius: '4px',
+          }}
+          onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(0,0,0,0.06)'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+          title={isRunning ? 'Pause timer' : 'Start timer'}
         >
-          {isRunning ? <Square size={18} /> : <Play size={18} />}
+          {isRunning ? <Pause size={13} strokeWidth={2.5} /> : <Play size={13} strokeWidth={2.5} />}
         </button>
-        <button 
-          onClick={() => setTime(0)} 
-          style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}
-          title="Reset"
+
+        <button
+          onClick={() => {
+            setIsRunning(false);
+            setTime(0);
+          }}
+          style={{
+            background: 'transparent',
+            border: 'none',
+            cursor: 'pointer',
+            color: '#6b7280',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '2px',
+            borderRadius: '4px',
+          }}
+          onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(0,0,0,0.06)'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+          title="Reset timer"
         >
-          <RotateCcw size={18} />
+          <RotateCcw size={13} strokeWidth={2.2} />
         </button>
       </div>
     </div>
   );
 };
+

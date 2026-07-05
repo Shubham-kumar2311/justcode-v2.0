@@ -61,17 +61,32 @@ export class AIService {
   public async getHint(data: AskHintInput): Promise<string> {
     const { code, language, problemDescription, query, inputFormat } = data;
 
-    const prompt = `
-      Problem: ${problemDescription}
-      Input Format: ${inputFormat || 'Not provided'}
-      Language: ${language}
-      Current Code: ${code}
-      User Query: ${query}
+    const prompt = `You are an expert competitive programming tutor helping a student solve a coding problem.
 
-      Please provide a response to the user's query based on the code and problem description.
-      Don't give any type of explanation, just give a little comment nothing else it should be strictly prohibited
-      and also give result in indentation.
-    `;
+Problem Description:
+${problemDescription}
+
+Input Format: ${inputFormat || 'Not specified'}
+
+Language: ${language}
+
+Student's Current Code:
+\`\`\`${language}
+${code}
+\`\`\`
+
+Student's Question:
+${query}
+
+Instructions:
+- Give a clear, helpful response to the student's question.
+- If they are stuck, give a directional hint without revealing the full solution.
+- If there's a bug in their code, point to the problematic area and explain why.
+- If they ask for an explanation, explain clearly with simple language.
+- Keep your response concise but complete (3-6 sentences max unless more detail is needed).
+- Do NOT write the full solution for them unless they explicitly ask.
+- Format code snippets using markdown code blocks.
+`;
 
     const cacheKey = this.promptCacheKey('hint', prompt);
     const cached = await Cache.get<string>(cacheKey);
@@ -79,7 +94,7 @@ export class AIService {
 
     try {
       const response = await this.provider.chat(prompt);
-      const result = this.extractSuggestion(response);
+      const result = response.trim();
       // Cache for 1 hour
       await Cache.set(cacheKey, result, 3600);
       return result;

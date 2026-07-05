@@ -61,7 +61,7 @@ app.use(authMiddleware);
 
 // API Routes
 app.use('/api/auth', authRoutes);
-app.use('/api/user', userRoutes);
+app.use('/api/users', userRoutes);
 app.use('/api/problems', problemRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/submissions', submissionRoutes);

@@ -79,7 +79,7 @@ export const ContestDetailPage: React.FC = () => {
   // ── Countdown timer ──────────────────────────────────────────────────────
   const targetDate =
     contest?.status === 'upcoming' ? contest.startTime :
-    contest?.status === 'active'   ? contest.endTime   : null;
+      contest?.status === 'active' ? contest.endTime : null;
 
   const timer = useContestTimer(targetDate);
 
@@ -132,63 +132,75 @@ export const ContestDetailPage: React.FC = () => {
   return (
     <div className="container" style={{ paddingTop: '2rem', paddingBottom: '4rem', maxWidth: '900px' }}>
 
-      {/* ── Hero card ─────────────────────────────────────────────────── */}
-      <div className="glass-card" style={{ padding: '2.5rem', textAlign: 'center', marginBottom: '1.5rem', position: 'relative', overflow: 'hidden' }}>
+      {/* ── Hero Section (Borderless) ─────────────────────────────────────────────────── */}
+      <div style={{ padding: '1rem 0 3rem 0', textAlign: 'center', marginBottom: '1rem', position: 'relative' }}>
         {/* Status badge */}
         <span style={{
           display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
-          padding: '0.35rem 1rem', borderRadius: '999px', fontSize: '0.8rem', fontWeight: 700,
-          color: statusColor, background: `${statusColor}18`, marginBottom: '1.25rem',
+          padding: '0.4rem 1.25rem', borderRadius: '999px', fontSize: '0.85rem', fontWeight: 800, letterSpacing: '0.5px',
+          color: statusColor, background: `${statusColor}15`, marginBottom: '2rem',
+          border: `1px solid ${statusColor}30`, textTransform: 'uppercase'
         }}>
           <Zap size={14} /> {statusLabel}
         </span>
 
-        <Trophy size={52} color="var(--accent-primary)" style={{ marginBottom: '1rem' }} />
-        <h1 style={{ fontSize: '2.2rem', marginBottom: '0.75rem', fontWeight: 800 }}>{contest.title}</h1>
+        <h1 style={{ fontSize: '3rem', marginBottom: '1rem', fontWeight: 900, letterSpacing: '-1px', color: 'var(--text-primary)' }}>
+          {contest.title}
+        </h1>
         <p style={{ color: 'var(--text-secondary)', fontSize: '1.05rem', maxWidth: '600px', margin: '0 auto 2rem auto', lineHeight: 1.6 }}>
           {contest.description}
         </p>
 
         {/* Stats row */}
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '2.5rem', marginBottom: '2rem', flexWrap: 'wrap' }}>
+        <div style={{ 
+          display: 'flex', justifyContent: 'center', gap: '3rem', marginBottom: '3rem', flexWrap: 'wrap',
+          borderTop: '1px solid var(--border-color)', borderBottom: '1px solid var(--border-color)',
+          padding: '1.5rem 0'
+        }}>
           <div style={{ textAlign: 'center' }}>
-            <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginBottom: '0.25rem' }}>Start</div>
-            <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <Calendar size={15} />
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: 600 }}>Start</div>
+            <div style={{ fontWeight: 700, fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-primary)' }}>
+              <Calendar size={16} color="var(--text-muted)" />
               {new Date(contest.startTime).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
             </div>
           </div>
+          <div style={{ width: '1px', background: 'var(--border-color)' }} />
           <div style={{ textAlign: 'center' }}>
-            <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginBottom: '0.25rem' }}>Duration</div>
-            <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <Clock size={15} /> {contest.duration} min
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: 600 }}>Duration</div>
+            <div style={{ fontWeight: 700, fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-primary)' }}>
+              <Clock size={16} color="var(--text-muted)" /> {contest.duration} min
             </div>
           </div>
+          <div style={{ width: '1px', background: 'var(--border-color)' }} />
           <div style={{ textAlign: 'center' }}>
-            <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginBottom: '0.25rem' }}>Participants</div>
-            <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <Users size={15} /> {contest.registrationCount ?? 0}
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: 600 }}>Participants</div>
+            <div style={{ fontWeight: 700, fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-primary)' }}>
+              <Users size={16} color="var(--text-muted)" /> {contest.registrationCount ?? 0}
             </div>
           </div>
+          <div style={{ width: '1px', background: 'var(--border-color)' }} />
           <div style={{ textAlign: 'center' }}>
-            <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginBottom: '0.25rem' }}>Scoring</div>
-            <div style={{ fontWeight: 600 }}>{(contest.scoringType ?? 'icpc').toUpperCase()}</div>
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: 600 }}>Scoring</div>
+            <div style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--text-primary)' }}>{(contest.scoringType ?? 'icpc').toUpperCase()}</div>
           </div>
         </div>
 
         {/* Live countdown */}
         {!timer.expired && targetDate && (
           <div style={{
-            display: 'inline-flex', alignItems: 'center', gap: '0.6rem',
-            padding: '0.6rem 1.5rem', borderRadius: '12px',
-            background: 'rgba(255,255,255,0.06)',
-            marginBottom: '1.5rem',
+            display: 'inline-flex', alignItems: 'center', gap: '0.75rem',
+            padding: '1rem 2rem', borderRadius: '16px',
+            background: isActive ? `${statusColor}10` : 'var(--bg-secondary)',
+            border: `1px solid ${isActive ? statusColor + '30' : 'var(--border-color)'}`,
+            marginBottom: '2rem',
             fontFamily: 'var(--font-mono)',
-            fontSize: '1.5rem', fontWeight: 700,
-            color: isActive && timer.totalSeconds < 600 ? '#ef4444' : statusColor,
+            fontSize: '2rem', fontWeight: 800,
+            color: isActive && timer.totalSeconds < 600 ? '#ef4444' : isActive ? statusColor : 'var(--text-primary)',
           }}>
-            <Clock size={20} />
-            {isUpcoming ? 'Starts in ' : 'Ends in '}
+            <Clock size={28} />
+            <span style={{ fontSize: '1rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '1px', color: 'var(--text-muted)', marginRight: '0.5rem' }}>
+              {isUpcoming ? 'Starts in' : 'Ends in'}
+            </span>
             {timer.formatted}
           </div>
         )}
