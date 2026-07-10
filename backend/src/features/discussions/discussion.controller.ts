@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
+import mongoose from 'mongoose';
 import { Discussion, Comment } from './discussion.model';
+import { Problem } from '../problems/problem.model';
 import { NotFoundError, ForbiddenError } from '../../shared/errors';
 
 export class DiscussionController {
@@ -7,7 +9,14 @@ export class DiscussionController {
   public getProblemDiscussions = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { problemId } = req.params;
-      const discussions = await Discussion.find({ problemId, isDeleted: false })
+      let actualProblemId = problemId;
+      if (!mongoose.Types.ObjectId.isValid(problemId)) {
+        const problem = await Problem.findOne({ slug: problemId }).select('_id');
+        if (!problem) throw new NotFoundError('Problem not found');
+        actualProblemId = problem._id.toString();
+      }
+
+      const discussions = await Discussion.find({ problemId: actualProblemId, isDeleted: false })
         .populate('userId', 'username avatar')
         .sort({ createdAt: -1 });
       res.status(200).json({ success: true, data: discussions });
@@ -19,9 +28,16 @@ export class DiscussionController {
   public createDiscussion = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { problemId } = req.params;
+      let actualProblemId = problemId;
+      if (!mongoose.Types.ObjectId.isValid(problemId)) {
+        const problem = await Problem.findOne({ slug: problemId }).select('_id');
+        if (!problem) throw new NotFoundError('Problem not found');
+        actualProblemId = problem._id.toString();
+      }
+
       const { title, content } = req.body;
       const discussion = await Discussion.create({
-        problemId,
+        problemId: actualProblemId,
         userId: req.user!._id,
         title,
         content

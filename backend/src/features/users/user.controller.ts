@@ -41,6 +41,8 @@ export class UserController {
           _id: updatedUser._id,
           username: updatedUser.username,
           email: updatedUser.email,
+          avatar: updatedUser.avatar,
+          displayName: updatedUser.displayName,
         },
       });
     } catch (error) {

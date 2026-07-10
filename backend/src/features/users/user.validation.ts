@@ -5,7 +5,7 @@ export const updateProfileSchema = z.object({
   email: z.string().email().trim().toLowerCase().optional(),
   password: z.string().min(8).max(100).optional(),
   displayName: z.string().max(50).trim().optional(),
-  avatar: z.string().url().optional().or(z.literal('')),
+  avatar: z.string().max(5000000).optional().or(z.literal('')),
 }).refine(data => data.username || data.email || data.password || data.displayName || data.avatar !== undefined, {
   message: 'At least one field must be provided to update',
 });

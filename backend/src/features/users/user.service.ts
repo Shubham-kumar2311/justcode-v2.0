@@ -102,6 +102,14 @@ export class UserService {
       updates.salt = undefined; // clear legacy salt if updating password
     }
 
+    if (data.avatar !== undefined) {
+      updates.avatar = data.avatar;
+    }
+
+    if (data.displayName !== undefined) {
+      updates.displayName = data.displayName;
+    }
+
     Object.assign(user, updates);
     await user.save();
     

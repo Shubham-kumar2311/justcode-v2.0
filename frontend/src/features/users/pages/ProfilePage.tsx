@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { api } from '../../../lib/axios';
 import { useAuth } from '../../../context/AuthContext';
-import { User, Settings, Activity, Calendar, ShieldCheck } from 'lucide-react';
+import { User, Settings, Activity, Calendar, ShieldCheck, Camera } from 'lucide-react';
 import { StreakCounter } from '../components/StreakCounter';
 import { ActivityHeatmap } from '../components/ActivityHeatmap';
 import { AchievementsPanel } from '../components/AchievementsPanel';
@@ -53,13 +53,35 @@ export const ProfilePage: React.FC = () => {
   const [passwordInput, setPasswordInput] = useState('');
   const [updateMsg, setUpdateMsg] = useState({ type: '', text: '' });
   const [isUpdating, setIsUpdating] = useState(false);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarBase64, setAvatarBase64] = useState<string | null>(null);
+  const avatarInputRef = React.useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (data?.user) {
       setUsernameInput(data.user.username || '');
       setEmailInput(data.user.email || '');
+      if (data.user.avatar) {
+        setAvatarPreview(data.user.avatar);
+      }
     }
   }, [data?.user]);
+
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setUpdateMsg({ type: 'error', text: 'Image must be under 2MB.' });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const result = ev.target?.result as string;
+      setAvatarPreview(result);
+      setAvatarBase64(result);
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,6 +93,7 @@ export const ProfilePage: React.FC = () => {
       if (usernameInput !== user?.username) payload.username = usernameInput;
       if (emailInput !== user?.email) payload.email = emailInput;
       if (passwordInput) payload.password = passwordInput;
+      if (avatarBase64) payload.avatar = avatarBase64;
 
       if (Object.keys(payload).length === 0) {
         setUpdateMsg({ type: 'warning', text: 'No changes made.' });
@@ -83,6 +106,7 @@ export const ProfilePage: React.FC = () => {
         setUpdateMsg({ type: 'success', text: 'Profile updated successfully!' });
         login(response.data.user); // Update context
         setPasswordInput('');
+        setAvatarBase64(null);
         if (payload.username && payload.username !== paramUsername) {
           navigate(`/profile/${payload.username}`, { replace: true });
         }
@@ -143,19 +167,63 @@ export const ProfilePage: React.FC = () => {
             )}
             <div
               style={{
-                width: '88px',
-                height: '88px',
-                borderRadius: '50%',
-                background: 'var(--bg-secondary)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
+                position: 'relative',
+                display: 'inline-block',
                 marginBottom: '1rem',
-                border: '2px solid var(--accent-primary)',
-                boxShadow: '0 0 20px rgba(99, 102, 241, 0.2)',
               }}
             >
-              <User size={44} color="var(--accent-primary)" />
+              <div
+                style={{
+                  width: '88px',
+                  height: '88px',
+                  borderRadius: '50%',
+                  background: 'var(--bg-secondary)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  border: '2px solid var(--accent-primary)',
+                  boxShadow: '0 0 20px rgba(99, 102, 241, 0.2)',
+                  overflow: 'hidden',
+                }}
+              >
+                {avatarPreview ? (
+                  <img src={avatarPreview} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                ) : (
+                  <User size={44} color="var(--accent-primary)" />
+                )}
+              </div>
+              {isOwnProfile && (
+                <button
+                  type="button"
+                  onClick={() => avatarInputRef.current?.click()}
+                  title="Upload profile picture"
+                  style={{
+                    position: 'absolute',
+                    bottom: '0',
+                    right: '0',
+                    width: '28px',
+                    height: '28px',
+                    borderRadius: '50%',
+                    background: 'var(--accent-primary)',
+                    color: '#fff',
+                    border: '2px solid var(--bg-surface)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    padding: 0,
+                  }}
+                >
+                  <Camera size={14} />
+                </button>
+              )}
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/*"
+                style={{ display: 'none' }}
+                onChange={handleAvatarChange}
+              />
             </div>
             <h2 style={{ fontSize: '1.5rem', marginBottom: '0.25rem', fontWeight: 700 }}>{profileUser?.username}</h2>
             {isOwnProfile && <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>{profileUser?.email}</p>}
@@ -293,17 +361,33 @@ export const ProfilePage: React.FC = () => {
           )}
 
           {activeTab === 'settings' && isOwnProfile && (
-            <div className="animate-fade-in glass-card" style={{ padding: '2rem' }}>
-              <h2 style={{ fontSize: '1.5rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <ShieldCheck size={24} color="var(--accent-primary)" /> Account Settings
-              </h2>
+            <div className="animate-fade-in glass-card" style={{ padding: '2.5rem', background: 'var(--bg-surface)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '2rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '1.5rem' }}>
+                <div style={{ padding: '0.75rem', background: 'rgba(99, 102, 241, 0.1)', borderRadius: '12px' }}>
+                  <ShieldCheck size={28} color="var(--accent-primary)" />
+                </div>
+                <div>
+                  <h2 style={{ fontSize: '1.75rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Account Settings</h2>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginTop: '0.25rem' }}>Update your personal information and security settings.</p>
+                </div>
+              </div>
 
               {updateMsg.text && (
                 <div
                   style={{
-                    padding: '1rem',
-                    marginBottom: '1.5rem',
+                    padding: '1rem 1.25rem',
+                    marginBottom: '2rem',
                     borderRadius: '8px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.75rem',
+                    border: `1px solid ${
+                      updateMsg.type === 'success'
+                        ? 'rgba(16, 185, 129, 0.3)'
+                        : updateMsg.type === 'warning'
+                        ? 'rgba(245, 158, 11, 0.3)'
+                        : 'rgba(239, 68, 68, 0.3)'
+                    }`,
                     background:
                       updateMsg.type === 'success'
                         ? 'var(--success-bg)'
@@ -318,63 +402,146 @@ export const ProfilePage: React.FC = () => {
                         : 'var(--error)',
                   }}
                 >
-                  {updateMsg.text}
+                  <div style={{ fontWeight: 500 }}>{updateMsg.text}</div>
                 </div>
               )}
 
-              <form onSubmit={handleUpdate} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', maxWidth: '500px' }}>
-                <div>
-                  <label htmlFor="username" style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 500 }}>
+              <form onSubmit={handleUpdate} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', maxWidth: '540px' }}>
+                {/* Avatar Upload Section */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  <label style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Profile Picture
+                  </label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
+                    <div style={{ position: 'relative', flexShrink: 0 }}>
+                      <div
+                        style={{
+                          width: '72px',
+                          height: '72px',
+                          borderRadius: '50%',
+                          background: 'var(--bg-secondary)',
+                          border: '2px solid var(--border-color)',
+                          overflow: 'hidden',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        {avatarPreview ? (
+                          <img src={avatarPreview} alt="avatar preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        ) : (
+                          <User size={32} color="var(--text-muted)" />
+                        )}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      <button
+                        type="button"
+                        onClick={() => avatarInputRef.current?.click()}
+                        className="btn btn-secondary"
+                        style={{ fontSize: '0.85rem', padding: '0.45rem 1rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+                      >
+                        <Camera size={15} />
+                        {avatarPreview ? 'Change Photo' : 'Upload Photo'}
+                      </button>
+                      {avatarBase64 && (
+                        <button
+                          type="button"
+                          onClick={() => { setAvatarPreview(data?.user?.avatar || null); setAvatarBase64(null); }}
+                          style={{ fontSize: '0.8rem', color: 'var(--error)', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', padding: 0 }}
+                        >
+                          Remove new photo
+                        </button>
+                      )}
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>JPG, PNG or WebP. Max 2MB.</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <label htmlFor="username" style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>
                     Username
                   </label>
-                  <input
-                    id="username"
-                    type="text"
-                    className="input-field"
-                    value={usernameInput}
-                    onChange={(e) => setUsernameInput(e.target.value)}
-                    required
-                    minLength={3}
-                  />
+                  <div style={{ position: 'relative' }}>
+                    <div style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}>
+                       <User size={18} />
+                    </div>
+                    <input
+                      id="username"
+                      type="text"
+                      className="input-field"
+                      style={{ paddingLeft: '2.75rem', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', transition: 'all 0.2s', width: '100%' }}
+                      value={usernameInput}
+                      onChange={(e) => setUsernameInput(e.target.value)}
+                      required
+                      minLength={3}
+                    />
+                  </div>
                 </div>
 
-                <div>
-                  <label htmlFor="email" style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 500 }}>
-                    Email
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <label htmlFor="email" style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Email Address
                   </label>
-                  <input
-                    id="email"
-                    type="email"
-                    className="input-field"
-                    value={emailInput}
-                    onChange={(e) => setEmailInput(e.target.value)}
-                    required
-                  />
+                  <div style={{ position: 'relative' }}>
+                    <div style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}>
+                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                    </div>
+                    <input
+                      id="email"
+                      type="email"
+                      className="input-field"
+                      style={{ paddingLeft: '2.75rem', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', transition: 'all 0.2s', width: '100%' }}
+                      value={emailInput}
+                      onChange={(e) => setEmailInput(e.target.value)}
+                      required
+                    />
+                  </div>
                 </div>
 
-                <div>
-                  <label htmlFor="password" style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 500 }}>
-                    New Password (leave blank to keep current)
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <label htmlFor="password" style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    New Password <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(leave blank to keep current)</span>
                   </label>
-                  <input
-                    id="password"
-                    type="password"
-                    className="input-field"
-                    value={passwordInput}
-                    onChange={(e) => setPasswordInput(e.target.value)}
-                    placeholder="••••••••"
-                    minLength={6}
-                  />
+                  <div style={{ position: 'relative' }}>
+                    <div style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}>
+                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                    </div>
+                    <input
+                      id="password"
+                      type="password"
+                      className="input-field"
+                      style={{ paddingLeft: '2.75rem', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', transition: 'all 0.2s', width: '100%' }}
+                      value={passwordInput}
+                      onChange={(e) => setPasswordInput(e.target.value)}
+                      placeholder="••••••••"
+                      minLength={6}
+                    />
+                  </div>
                 </div>
 
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={isUpdating}
-                  style={{ marginTop: '1rem', alignSelf: 'flex-start' }}
-                >
-                  {isUpdating ? 'Saving...' : 'Save Changes'}
-                </button>
+                <div style={{ marginTop: '1.5rem', display: 'flex', gap: '1rem', alignItems: 'center' }}>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={isUpdating}
+                    style={{ padding: '0.85rem 2rem', fontWeight: 600, letterSpacing: '0.02em', boxShadow: '0 4px 14px rgba(17, 24, 39, 0.2)' }}
+                  >
+                    {isUpdating ? 'Saving...' : 'Save Changes'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      setUsernameInput(data?.user?.username || '');
+                      setEmailInput(data?.user?.email || '');
+                      setPasswordInput('');
+                    }}
+                    style={{ padding: '0.85rem 1.5rem' }}
+                  >
+                    Cancel
+                  </button>
+                </div>
               </form>
             </div>
           )}

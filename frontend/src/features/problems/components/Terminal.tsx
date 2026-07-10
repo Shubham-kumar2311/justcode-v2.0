@@ -141,6 +141,22 @@ export const Terminal: React.FC<Props> = ({ executionResult, isExecuting, code, 
   const [aiResponse, setAiResponse] = useState('');
   const [isAiLoading, setIsAiLoading] = useState(false);
 
+  const askAiQuickAction = async (action: 'review' | 'complexity') => {
+    setIsAiLoading(true);
+    setAiResponse('');
+    try {
+      const response = await api.post(`/ai/${action}`, {
+        code,
+        language,
+      });
+      setAiResponse(action === 'review' ? response.data.correctedCode : response.data.analysis);
+    } catch (err: any) {
+      setAiResponse(`Error: ${err.response?.data?.message || 'Failed to get AI response'}`);
+    } finally {
+      setIsAiLoading(false);
+    }
+  };
+
   const askAi = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!aiQuery.trim()) return;
@@ -301,6 +317,25 @@ export const Terminal: React.FC<Props> = ({ executionResult, isExecuting, code, 
 
           {!isContestMode && activeTab === 'ai' && (
             <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+              <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+                <button 
+                  onClick={() => askAiQuickAction('review')} 
+                  disabled={isAiLoading || !code.trim()}
+                  className="btn btn-secondary"
+                  style={{ fontSize: '0.8rem', padding: '0.4rem 0.8rem' }}
+                >
+                  Review My Code
+                </button>
+                <button 
+                  onClick={() => askAiQuickAction('complexity')} 
+                  disabled={isAiLoading || !code.trim()}
+                  className="btn btn-secondary"
+                  style={{ fontSize: '0.8rem', padding: '0.4rem 0.8rem' }}
+                >
+                  Analyze Complexity
+                </button>
+              </div>
+
               <div style={{ flex: 1, overflowY: 'auto', marginBottom: '1rem', whiteSpace: 'pre-wrap' }}>
                 {aiResponse ? (
                   <div style={{ padding: '1rem', background: 'var(--bg-surface)', borderRadius: '8px', border: '1px solid var(--accent-secondary)' }}>
