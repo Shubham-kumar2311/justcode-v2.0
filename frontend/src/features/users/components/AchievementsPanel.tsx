@@ -28,7 +28,7 @@ export const AchievementsPanel: React.FC<{ userId: string }> = ({ userId }) => {
   const { data, isLoading } = useQuery({
     queryKey: ['achievements', userId],
     queryFn: async () => {
-      const res = await api.get(`/user/${userId}/achievements`);
+      const res = await api.get(`/users/${userId}/achievements`);
       return res.data.achievements as Achievement[];
     },
     enabled: !!userId,

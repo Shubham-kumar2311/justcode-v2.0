@@ -142,11 +142,11 @@ export async function runInSandbox(options: ContainerRunOptions): Promise<Contai
         stream as unknown as Readable,
         {
           write: (chunk: Buffer) => stdoutChunks.push(chunk),
-          end: () => {},
+          end: () => { },
         } as any,
         {
           write: (chunk: Buffer) => stderrChunks.push(chunk),
-          end: () => {},
+          end: () => { },
         } as any
       );
       stream.on('end', resolve);
@@ -233,6 +233,10 @@ export async function isDockerAvailable(): Promise<boolean> {
     }
     return false;
   }
+}
+
+export function getDocker(): Docker {
+  return docker;
 }
 
 export { docker };

@@ -3,9 +3,15 @@ import { Server as SocketIOServer, Socket } from 'socket.io';
 import { env } from './env';
 import { logger } from '../utils/logger';
 import jwt from 'jsonwebtoken';
-import cookie from 'cookie';
+import * as cookiePkg from 'cookie';
+
+function parseCookie(header: string): Record<string, string> {
+  const parseFn = (cookiePkg as any).parse || (cookiePkg as any).parseCookie || (cookiePkg as any).default?.parse || (cookiePkg as any).default?.parseCookie;
+  return parseFn ? parseFn(header) : {};
+}
 
 let io: SocketIOServer | null = null;
+
 
 export interface JwtPayload {
   _id: string;
@@ -35,7 +41,7 @@ export function initSocketIO(httpServer: HttpServer): SocketIOServer {
         return next(new Error('Authentication required'));
       }
 
-      const cookies = cookie.parse(cookieHeader);
+      const cookies = parseCookie(cookieHeader);
       const token = cookies['access_token'];
 
       if (!token) {

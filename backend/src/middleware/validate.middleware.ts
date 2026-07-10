@@ -17,6 +17,7 @@ export function validate(schema: ZodSchema, target: 'body' | 'query' | 'params' 
         path: issue.path.join('.'),
         message: issue.message,
       }));
+      console.error('[Validation Failed]', JSON.stringify(formattedErrors, null, 2));
       throw new ValidationError('Validation failed', formattedErrors);
     }
 

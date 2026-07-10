@@ -1,9 +1,8 @@
 import Docker from 'dockerode';
 import { Readable } from 'stream';
-import { LANGUAGE_IMAGES, RUN_COMMANDS, LANGUAGE_EXTENSIONS } from './docker-sandbox';
+import { LANGUAGE_IMAGES, RUN_COMMANDS, LANGUAGE_EXTENSIONS, getDocker, isDockerAvailable } from './docker-sandbox';
 import { getSourceFileName } from './compiler';
 import { logger } from '../../../utils/logger';
-import { docker } from './docker-sandbox';
 
 export interface ExecuteResult {
   stdout: string;
@@ -76,7 +75,10 @@ export async function executeCode(
   let peakMemoryKB = 0;
 
   try {
-    container = await docker.createContainer({
+    await isDockerAvailable();
+    const dockerInstance = getDocker();
+
+    container = await dockerInstance.createContainer({
       Image: image,
       Cmd: ['sh', '-c', shellScript],
       NetworkDisabled: true,
@@ -94,6 +96,25 @@ export async function executeCode(
         SecurityOpt: ['no-new-privileges'],
         NetworkMode: 'none',
       },
+    });
+
+    const stream = await container.attach({
+      stream: true,
+      stdout: true,
+      stderr: true,
+    });
+
+    const stdoutChunks: Buffer[] = [];
+    const stderrChunks: Buffer[] = [];
+
+    const streamDone = new Promise<void>((resolve) => {
+      container!.modem.demuxStream(
+        stream as unknown as Readable,
+        { write: (c: Buffer) => stdoutChunks.push(c), end: () => {} } as any,
+        { write: (c: Buffer) => stderrChunks.push(c), end: () => {} } as any
+      );
+      stream.on('end', resolve);
+      stream.on('error', resolve);
     });
 
     await container.start();
@@ -119,25 +140,6 @@ export async function executeCode(
         } catch { /* ignore parse errors */ }
       });
     } catch { /* ignore stats error */ }
-
-    const stream = await container.attach({
-      stream: true,
-      stdout: true,
-      stderr: true,
-    });
-
-    const stdoutChunks: Buffer[] = [];
-    const stderrChunks: Buffer[] = [];
-
-    const streamDone = new Promise<void>((resolve) => {
-      container!.modem.demuxStream(
-        stream as unknown as Readable,
-        { write: (c: Buffer) => stdoutChunks.push(c), end: () => {} } as any,
-        { write: (c: Buffer) => stderrChunks.push(c), end: () => {} } as any
-      );
-      stream.on('end', resolve);
-      stream.on('error', resolve);
-    });
 
     // Enforce time limit
     const timeoutHandle = setTimeout(async () => {

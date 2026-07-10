@@ -17,6 +17,19 @@ export class UserController {
     }
   };
 
+  public getProfileByUsername = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const profileData = await userService.getProfileByUsername(req.params.username);
+      
+      res.status(200).json({
+        success: true,
+        ...profileData,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   public updateProfile = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const updatedUser = await userService.updateProfile(req.user!._id, req.body);

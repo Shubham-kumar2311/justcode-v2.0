@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { api } from '../../../lib/axios';
 import { useAuth } from '../../../context/AuthContext';
 import { Trophy, Medal, Award } from 'lucide-react';
@@ -67,7 +68,7 @@ export const GlobalLeaderboardPage: React.FC = () => {
                     </div>
                   </td>
                   <td style={{ padding: '1.25rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                    <Link to={`/profile/${entry.username}`} style={{ display: 'flex', alignItems: 'center', gap: '1rem', textDecoration: 'none' }}>
                       <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'var(--bg-tertiary)', overflow: 'hidden' }}>
                         {entry.avatar ? (
                           <img src={entry.avatar} alt={entry.username} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -80,7 +81,7 @@ export const GlobalLeaderboardPage: React.FC = () => {
                       <span style={{ fontSize: '1.1rem', fontWeight: entry.userId === user?._id ? 600 : 400, color: entry.userId === user?._id ? 'var(--accent-primary)' : 'var(--text-primary)' }}>
                         {entry.username}
                       </span>
-                    </div>
+                    </Link>
                   </td>
                   <td style={{ padding: '1.25rem', textAlign: 'right', fontWeight: 600, fontSize: '1.2rem', color: 'var(--success)' }}>
                     {entry.score}

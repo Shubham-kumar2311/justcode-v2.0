@@ -19,6 +19,10 @@ const ContestArenaPage = React.lazy(() => import('../features/contests/pages/Con
 const GlobalLeaderboardPage = React.lazy(() => import('../features/leaderboard/pages/GlobalLeaderboardPage').then(m => ({ default: m.GlobalLeaderboardPage })));
 const AdminDashboardPage = React.lazy(() => import('../features/admin/pages/AdminDashboardPage').then(m => ({ default: m.AdminDashboardPage })));
 const UserSettingsPage = React.lazy(() => import('../features/users/pages/UserSettingsPage').then(m => ({ default: m.UserSettingsPage })));
+const RoomsListPage = React.lazy(() => import('../features/rooms/pages/RoomsListPage').then(m => ({ default: m.RoomsListPage })));
+const CreateRoomPage = React.lazy(() => import('../features/rooms/pages/CreateRoomPage').then(m => ({ default: m.CreateRoomPage })));
+const JoinRoomPage = React.lazy(() => import('../features/rooms/pages/JoinRoomPage').then(m => ({ default: m.JoinRoomPage })));
+const CollabRoomPage = React.lazy(() => import('../features/rooms/pages/CollabRoomPage').then(m => ({ default: m.CollabRoomPage })));
 
 export const AppRouter: React.FC = () => {
   return (
@@ -39,14 +43,8 @@ export const AppRouter: React.FC = () => {
               </ProtectedRoute>
             } 
           />
-          <Route 
-            path="profile" 
-            element={
-              <ProtectedRoute>
-                <ProfilePage />
-              </ProtectedRoute>
-            } 
-          />
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="profile/:username" element={<ProfilePage />} />
           <Route 
             path="bookmarks" 
             element={
@@ -87,6 +85,31 @@ export const AppRouter: React.FC = () => {
             element={
               <ProtectedRoute>
                 <AdminDashboardPage />
+              </ProtectedRoute>
+            } 
+          />
+          <Route path="rooms" element={<RoomsListPage />} />
+          <Route 
+            path="rooms/create" 
+            element={
+              <ProtectedRoute>
+                <CreateRoomPage />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="rooms/join/:code" 
+            element={
+              <ProtectedRoute>
+                <JoinRoomPage />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="rooms/:id" 
+            element={
+              <ProtectedRoute>
+                <CollabRoomPage />
               </ProtectedRoute>
             } 
           />

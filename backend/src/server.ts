@@ -36,6 +36,7 @@ import { contestRoutes } from './features/contests/contest.routes';
 import { leaderboardRoutes } from './features/leaderboard/leaderboard.routes';
 import { adminRoutes } from './features/admin/admin.routes';
 import { notificationRoutes } from './features/notifications/notification.routes';
+import { roomRoutes } from './features/rooms/room.routes';
 
 const app = express();
 const httpServer = http.createServer(app);
@@ -77,6 +78,7 @@ app.use('/api/contests', contestRoutes);
 app.use('/api/leaderboard', leaderboardRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/rooms', roomRoutes);
 
 // Global Error Handler
 app.use(errorHandler);
@@ -84,6 +86,9 @@ app.use(errorHandler);
 import { achievementService } from './features/achievements/achievement.service';
 import { dailyChallengeService } from './features/daily-challenges/dailyChallenge.service';
 import { startContestCron } from './features/contests/contest.cron';
+import { startRoomCron } from './features/rooms/room.cron';
+import { initRoomsNamespace } from './features/rooms/socket/rooms.namespace';
+import { templateService } from './features/rooms/template.service';
 
 // Bootstrap
 async function bootstrap() {
@@ -91,14 +96,17 @@ async function bootstrap() {
     await connectToMongoDB();
 
     // Initialize Socket.IO before starting the HTTP server
-    initSocketIO(httpServer);
+    const io = initSocketIO(httpServer);
+    initRoomsNamespace(io);
 
     // Initialize static data
     await achievementService.initializeAchievements();
+    await templateService.seedSystemTemplates();
     
     // Start cron jobs
     dailyChallengeService.startCron();
     startContestCron(); // Reconcile & watch contest statuses
+    startRoomCron();
 
     httpServer.listen(env.PORT, () => {
       logger.info(`Server is running on port ${env.PORT} in ${env.NODE_ENV} mode`);

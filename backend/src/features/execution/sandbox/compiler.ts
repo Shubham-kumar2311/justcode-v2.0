@@ -35,9 +35,8 @@ export function needsCompilation(language: string): boolean {
 
 /**
  * Returns the source file name for a given language.
- * Java requires the class to be named 'Solution'.
  */
-export function getSourceFileName(language: string): string {
+export function getSourceFileName(language: string, sourceCode: string = ''): string {
   const ext = LANGUAGE_EXTENSIONS[language];
   if (!ext) throw new Error(`Unknown language: ${language}`);
   // Java requires filename to match public class name

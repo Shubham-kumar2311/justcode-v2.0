@@ -32,6 +32,16 @@ export interface RunCodeResult {
   memoryKB?: number;
 }
 
+export interface RunFreeformResult {
+  stdout: string | null;
+  stderr: string | null;
+  compileOutput: string | null;
+  statusId: number;
+  statusDescription: string;
+  runtimeMs: number;
+  memoryKB: number;
+}
+
 // ─── Execution Service ────────────────────────────────────────────────────────
 
 export class ExecutionService {
@@ -214,6 +224,44 @@ export class ExecutionService {
       memoryKB: executionResult.memory || 0,
     };
   }
+
+  /**
+   * Executes free-form user code (e.g., from collaborative rooms or custom playground run).
+   */
+  public async runFreeformCode(
+    code: string,
+    language: string,
+    stdin: string = ''
+  ): Promise<RunFreeformResult> {
+    const isAvailable = await this.provider.isAvailable();
+    if (!isAvailable) {
+      throw new AppError('Execution provider is not configured or unavailable', 503);
+    }
+
+    const langKey = (language || '').toLowerCase();
+    const normalizedLang = langKey === 'js' ? 'javascript' : (langKey === 'py' ? 'python' : langKey);
+    const languageConfig = LANGUAGE_MAP[normalizedLang];
+    if (!languageConfig) {
+      throw new AppError(`Unsupported language: ${language}`, 400);
+    }
+
+    const result = await this.provider.execute({
+      sourceCode: code,
+      languageId: languageConfig.id,
+      stdin: stdin || '',
+    });
+
+    return {
+      stdout: result.stdout || null,
+      stderr: result.stderr || null,
+      compileOutput: result.compileOutput || null,
+      statusId: result.statusId,
+      statusDescription: result.statusDescription,
+      runtimeMs: result.time ? Math.round(parseFloat(result.time) * 1000) : 0,
+      memoryKB: result.memory || 0,
+    };
+  }
 }
+
 
 export const executionService = new ExecutionService();

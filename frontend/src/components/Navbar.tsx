@@ -57,6 +57,9 @@ export const Navbar: React.FC = () => {
           {/* Nav links */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexShrink: 0 }}>
             <Link to="/problems" style={{ fontWeight: 500, color: '#4b5563', fontSize: '0.95rem', textDecoration: 'none' }}>Problems</Link>
+            <Link to="/rooms" style={{ fontWeight: 500, color: '#4b5563', fontSize: '0.95rem', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+              Rooms
+            </Link>
             <Link to="/contests" style={{ fontWeight: 500, color: '#4b5563', fontSize: '0.95rem', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
               <Trophy size={15} color="#f59e0b" />
               Contests
@@ -128,7 +131,7 @@ export const Navbar: React.FC = () => {
                     gap: '2px'
                   }}>
                     <Link
-                      to="/profile"
+                      to={user ? `/profile/${user.username}` : '/profile'}
                       onClick={() => setDropdownOpen(false)}
                       style={{
                         display: 'flex',

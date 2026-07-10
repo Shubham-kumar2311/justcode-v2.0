@@ -21,13 +21,14 @@ export class UserService {
 
     const { userStatsService } = await import('./userStats.service');
     const { stats, totalProblems } = await userStatsService.getUserStats(userId);
+    const { activity } = await userStatsService.getUserActivity(userId);
 
     const { Submission } = await import('../submissions/submission.model');
     const submissions = await Submission.find({ userId })
       .sort({ submittedAt: -1 })
       .limit(20)
       .populate('problemId', 'title difficulty frontendId slug')
-      .select('problemId submittedAt status')
+      .select('problemId submittedAt status verdict')
       .lean();
 
     // Omit sensitive data
@@ -35,13 +36,26 @@ export class UserService {
 
     const result = {
       user: safeUser,
-      stats: { easy: stats.easy, medium: stats.medium, hard: stats.hard },
+      stats,
       totalProblems,
+      activity,
       submissions,
     };
 
     await Cache.set(cacheKey, result, 120); // Cache for 2 minutes
     return result;
+  }
+
+  public async getProfileByUsername(username: string) {
+    const user = await User.findOne({
+      username: { $regex: new RegExp(`^${username}$`, 'i') },
+    }).lean();
+
+    if (!user) {
+      throw new NotFoundError('User');
+    }
+
+    return this.getProfile(user._id.toString());
   }
 
   public async getSettings(userId: string) {

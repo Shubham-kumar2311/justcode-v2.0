@@ -9,15 +9,11 @@ import { objectIdParamSchema } from '../../shared/validators/objectId.validator'
 
 const router = Router();
 
-router.use(requireAuth); // All user routes require authentication
+// ================= PUBLIC ROUTES =================
+// Anyone can view a user's dashboard by username
+router.get('/profile/:username', userController.getProfileByUsername);
 
-router.get('/profile', userController.getProfile);
-router.put('/profile', validate(updateProfileSchema), userController.updateProfile);
-
-router.get('/settings', userController.getSettings);
-router.put('/settings', validate(updateSettingsSchema), userController.updateSettings);
-
-// Task 109: GET /api/users/:id/submissions — public submission history
+// Public user stats, activity, achievements, submissions
 router.get(
   '/:id/submissions',
   validate(submissionHistoryQuerySchema, 'query'),
@@ -41,5 +37,14 @@ router.get(
   validate(objectIdParamSchema, 'params'),
   userController.getAchievements
 );
+
+// ================= AUTHENTICATED ROUTES =================
+router.use(requireAuth);
+
+router.get('/profile', userController.getProfile);
+router.put('/profile', validate(updateProfileSchema), userController.updateProfile);
+
+router.get('/settings', userController.getSettings);
+router.put('/settings', validate(updateSettingsSchema), userController.updateSettings);
 
 export { router as userRoutes };

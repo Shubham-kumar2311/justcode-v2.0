@@ -16,6 +16,21 @@ export class ExecutionController {
       next(error);
     }
   };
+
+  public runFreeformCode = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { code, language, stdin } = req.body;
+      const result = await executionService.runFreeformCode(code, language, stdin || '');
+
+      res.status(200).json({
+        success: true,
+        ...result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
 }
 
 export const executionController = new ExecutionController();
+
