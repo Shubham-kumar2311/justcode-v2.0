@@ -2,7 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { authController } from './auth.controller';
 import { validate } from '../../middleware/validate.middleware';
 import { requireAuth } from '../../middleware/requireAuth.middleware';
-import { signupSchema, loginSchema } from './auth.validation';
+import { signupSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema } from './auth.validation';
 import { env } from '../../config/env';
 
 import passport from 'passport';
@@ -13,6 +13,8 @@ const router = Router();
 
 router.post('/signup', authLimiter, validate(signupSchema), authController.signup);
 router.post('/login', authLimiter, validate(loginSchema), authController.login);
+router.post('/forgot-password', authLimiter, validate(forgotPasswordSchema), authController.forgotPassword);
+router.post('/reset-password', authLimiter, validate(resetPasswordSchema), authController.resetPassword);
 router.post('/refresh', authController.refresh);
 router.post('/logout', authController.logout);
 router.get('/me', requireAuth, authController.getMe);

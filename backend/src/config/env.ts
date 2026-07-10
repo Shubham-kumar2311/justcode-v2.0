@@ -24,6 +24,11 @@ interface EnvConfig {
   GITHUB_CLIENT_SECRET: string;
   GITHUB_CALLBACK_URL: string;
   REDIS_URL: string;
+  SMTP_HOST?: string;
+  SMTP_PORT?: string;
+  SMTP_USER?: string;
+  SMTP_PASS?: string;
+  SMTP_FROM?: string;
 }
 
 function getEnvVar(key: string, fallback?: string): string {

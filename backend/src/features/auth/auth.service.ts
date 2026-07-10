@@ -5,9 +5,11 @@ import { User, IUser } from '../users/user.model';
 import { RefreshToken, IRefreshToken } from './refresh-token.model';
 import { env } from '../../config/env';
 import { JwtUserPayload } from '../../shared/types/express';
-import { ConflictError, UnauthorizedError } from '../../shared/errors';
-import { SignupInput, LoginInput } from './auth.validation';
+import { ConflictError, UnauthorizedError, BadRequestError } from '../../shared/errors';
+import { SignupInput, LoginInput, ForgotPasswordInput, ResetPasswordInput } from './auth.validation';
 import { REFRESH_TOKEN_TTL_DAYS } from './auth.constants';
+import { Cache } from '../../utils/cache';
+import { emailService } from '../../utils/email';
 
 const BCRYPT_SALT_ROUNDS = 12;
 
@@ -211,6 +213,91 @@ export class AuthService {
       { tokenHash, revokedAt: { $exists: false } },
       { revokedAt: new Date() }
     );
+  }
+
+  /**
+   * Generates a 6-digit OTP, stores it in Redis, and sends an email.
+   * Silently returns if user not found to prevent email enumeration.
+   */
+  public async forgotPassword(data: ForgotPasswordInput): Promise<void> {
+    const { email } = data;
+    const user = await User.findOne({ email });
+    
+    if (!user) {
+      return; // Return silently
+    }
+
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const otpHash = crypto.createHash('sha256').update(otp).digest('hex');
+
+    const otpData = {
+      otpHash,
+      attempts: 0,
+      createdAt: Date.now()
+    };
+
+    const redisKey = `reset_otp:${email}`;
+    await Cache.set(redisKey, otpData, 15 * 60); // 15 minutes TTL
+
+    const html = `
+      <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
+        <h2>Password Reset</h2>
+        <p>Your JUSTCODE password reset code is:</p>
+        <h1 style="background: #f4f4f4; padding: 10px 20px; border-radius: 5px; display: inline-block; letter-spacing: 5px;">${otp}</h1>
+        <p>This code expires in 15 minutes.</p>
+        <p style="color: #666; font-size: 0.9em;">If you didn't request this password reset, you can safely ignore this email.</p>
+      </div>
+    `;
+
+    const text = `Your JUSTCODE password reset code is: ${otp}\n\nThis code expires in 15 minutes.\nIf you didn't request this password reset, you can safely ignore this email.`;
+
+    await emailService.sendEmail({
+      to: email,
+      subject: 'JUSTCODE Password Reset',
+      html,
+      text
+    });
+  }
+
+  /**
+   * Validates the OTP and resets the password.
+   */
+  public async resetPassword(data: ResetPasswordInput): Promise<void> {
+    const { email, otp, newPassword } = data;
+    const redisKey = `reset_otp:${email}`;
+    const otpData = await Cache.get<any>(redisKey);
+
+    if (!otpData) {
+      throw new BadRequestError('OTP is invalid or has expired');
+    }
+
+    const inputHash = crypto.createHash('sha256').update(otp).digest('hex');
+
+    if (inputHash !== otpData.otpHash) {
+      otpData.attempts += 1;
+      
+      if (otpData.attempts >= 5) {
+        await Cache.del(redisKey);
+        throw new BadRequestError('Too many invalid attempts. Please request a new OTP.');
+      }
+      
+      const timeLeft = 15 * 60 - Math.floor((Date.now() - otpData.createdAt) / 1000);
+      await Cache.set(redisKey, otpData, timeLeft);
+      
+      throw new BadRequestError('Invalid OTP');
+    }
+
+    const user = await User.findOne({ email });
+    if (!user) {
+      throw new BadRequestError('User not found');
+    }
+
+    user.password = await this.hashPassword(newPassword);
+    user.salt = undefined;
+    await user.save();
+
+    await Cache.del(redisKey);
+    await RefreshToken.deleteMany({ userId: user._id }); // Invalidate all sessions
   }
 }
 

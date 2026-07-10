@@ -116,6 +116,32 @@ export class AuthController {
       next(error);
     }
   };
+
+  public forgotPassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      await authService.forgotPassword(req.body);
+      res.status(200).json({
+        success: true,
+        message: "If an account exists for this email, we've sent a password reset OTP.",
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  public resetPassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      await authService.resetPassword(req.body);
+      // Ensure the user is logged out of current session by clearing cookies
+      clearAuthCookies(res);
+      res.status(200).json({
+        success: true,
+        message: "Password reset successfully. Please log in with your new password.",
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
 }
 
 export const authController = new AuthController();

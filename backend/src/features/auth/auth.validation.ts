@@ -13,3 +13,16 @@ export const loginSchema = z.object({
 
 export type SignupInput = z.infer<typeof signupSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().email().trim().toLowerCase(),
+});
+
+export const resetPasswordSchema = z.object({
+  email: z.string().email().trim().toLowerCase(),
+  otp: z.string().length(6),
+  newPassword: z.string().min(6).max(100),
+});
+
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
