@@ -13,7 +13,7 @@
   --accent-primary: #111827;
   --accent-primary-hover: #374151;
   --accent-secondary: #4b5563;
-  
+
   /* Status Colors */
   --success: #10b981;
   --success-bg: rgba(16, 185, 129, 0.1);
@@ -73,7 +73,12 @@ body {
 }
 
 /* Typography Utilities */
-h1, h2, h3, h4, h5, h6 {
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
   color: var(--text-primary);
   font-weight: 600;
   line-height: 1.2;
@@ -97,7 +102,9 @@ a:hover {
 }
 
 /* Form Elements */
-input, textarea, select {
+input,
+textarea,
+select {
   background-color: var(--bg-secondary);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
@@ -109,7 +116,9 @@ input, textarea, select {
   width: 100%;
 }
 
-input:focus, textarea:focus, select:focus {
+input:focus,
+textarea:focus,
+select:focus {
   outline: none;
   border-color: var(--accent-primary);
   box-shadow: 0 0 0 3px var(--ring-color);
@@ -147,6 +156,7 @@ input:focus, textarea:focus, select:focus {
 
 .btn-primary:hover:not(:disabled) {
   background: #374151;
+  color: #ffffff;
   box-shadow: 0 6px 10px -1px rgba(0, 0, 0, 0.15);
 }
 
@@ -173,8 +183,15 @@ input:focus, textarea:focus, select:focus {
 
 /* Animations */
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .animate-fade-in {
@@ -182,13 +199,25 @@ input:focus, textarea:focus, select:focus {
 }
 
 @keyframes pulse-glow {
-  0%, 100% { box-shadow: 0 0 15px rgba(99, 102, 241, 0.2); }
-  50% { box-shadow: 0 0 25px rgba(99, 102, 241, 0.5); }
+
+  0%,
+  100% {
+    box-shadow: 0 0 15px rgba(99, 102, 241, 0.2);
+  }
+
+  50% {
+    box-shadow: 0 0 25px rgba(99, 102, 241, 0.5);
+  }
 }
 
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .animate-spin {
@@ -286,7 +315,8 @@ input:focus, textarea:focus, select:focus {
 }
 
 /* Algorithmic Text Exponents (sup) & Subscripts (sub) */
-sup, sub {
+sup,
+sub {
   font-size: 0.75em;
   line-height: 0;
   position: relative;
@@ -346,9 +376,9 @@ sub {
   flex-direction: column !important;
   overflow: hidden !important;
 }
+
 .cm-scroller {
   overflow: auto !important;
   flex: 1 1 auto !important;
   height: 100% !important;
 }
-

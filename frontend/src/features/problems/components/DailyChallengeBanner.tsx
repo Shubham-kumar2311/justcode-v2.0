@@ -25,56 +25,69 @@ export const DailyChallengeBanner: React.FC = () => {
   };
 
   return (
-    <Link to={`/problems/${data.problemId._id}`} style={{ textDecoration: 'none' }}>
-      <div 
-        className="glass-card animate-fade-in" 
-        style={{ 
-          padding: '1.5rem', 
-          marginBottom: '2rem',
+    <Link to={`/problems/${data.problemId._id}`} style={{ textDecoration: 'none', height: '100%', display: 'block' }}>
+      <div
+        className="animate-fade-in"
+        style={{
+          padding: '1.5rem',
+          height: '100%',
           display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          background: 'linear-gradient(to right, rgba(99, 102, 241, 0.1), rgba(99, 102, 241, 0.02))',
-          borderLeft: '4px solid var(--accent-primary)',
+          flexDirection: 'column',
+          justifyContent: 'center',
+          background: '#ffffff',
+          borderRadius: '12px',
+          border: '1px solid #eaeaea',
           cursor: 'pointer',
-          transition: 'transform 0.2s',
+          transition: 'all 0.2s ease',
         }}
-        onMouseEnter={(e) => (e.currentTarget.style.transform = 'translateY(-2px)')}
-        onMouseLeave={(e) => (e.currentTarget.style.transform = 'translateY(0)')}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.borderColor = '#d4d4d8';
+          e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.04)';
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.borderColor = '#eaeaea';
+          e.currentTarget.style.boxShadow = 'none';
+        }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-          <div style={{ 
-            width: '48px', 
-            height: '48px', 
-            borderRadius: '12px', 
-            background: 'rgba(99, 102, 241, 0.2)', 
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'center' 
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem' }}>
+          <div style={{
+            width: '40px',
+            height: '40px',
+            borderRadius: '10px',
+            background: '#f4f4f5',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            border: '1px solid #e4e4e7'
           }}>
-            <Calendar size={24} color="var(--accent-primary)" />
+            <Calendar size={20} color="#52525b" />
           </div>
-          <div>
-            <h3 style={{ margin: '0 0 0.25rem 0', fontSize: '0.875rem', color: 'var(--accent-primary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              Daily Challenge
-            </h3>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <span style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                {data.problemId.title}
-              </span>
-              <span style={{ 
-                fontSize: '0.75rem', 
-                padding: '2px 8px', 
-                borderRadius: '999px', 
-                background: 'rgba(255, 255, 255, 0.05)', 
-                color: getDifficultyColor(data.difficulty) 
-              }}>
-                {data.difficulty}
-              </span>
-            </div>
+          <span style={{
+            fontSize: '0.7rem',
+            fontWeight: 500,
+            padding: '4px 8px',
+            borderRadius: '6px',
+            background: '#fafafa',
+            color: getDifficultyColor(data.difficulty),
+            border: '1px solid #eaeaea',
+          }}>
+            {data.difficulty}
+          </span>
+        </div>
+
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
+             <span style={{ fontSize: '0.7rem', fontWeight: 600, color: '#71717a', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+               Daily Challenge
+             </span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{ fontSize: '1.15rem', fontWeight: 600, color: '#09090b', letterSpacing: '-0.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {data.problemId.title}
+            </span>
+            <ChevronRight size={16} color="#a1a1aa" style={{ flexShrink: 0 }} />
           </div>
         </div>
-        <ChevronRight size={24} color="var(--text-muted)" />
       </div>
     </Link>
   );

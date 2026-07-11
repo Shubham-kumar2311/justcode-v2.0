@@ -2,6 +2,7 @@ import React, { lazy } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { ProtectedRoute } from '../components/ProtectedRoute';
+import { NotFoundPage } from '../pages/NotFoundPage';
 
 // Lazy load pages for better performance
 const LandingPage = React.lazy(() => import('../pages/LandingPage'));
@@ -115,6 +116,7 @@ export const AppRouter: React.FC = () => {
               </ProtectedRoute>
             } 
           />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
     </React.Suspense>

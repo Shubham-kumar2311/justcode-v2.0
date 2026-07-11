@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../lib/axios';
 import { useAuth } from '../../../context/AuthContext';
-import { Search, Bookmark, BookmarkCheck, ChevronUp, ChevronDown, Check, ArrowUpDown, Filter, Shuffle, Star, Lock, BarChart2 } from 'lucide-react';
+import { Search, Bookmark, BookmarkCheck, ChevronUp, ChevronDown, Check, ArrowUpDown, Filter, Shuffle, Star, Lock, BarChart2, Trophy } from 'lucide-react';
 import { DailyChallengeBanner } from '../components/DailyChallengeBanner';
 
 interface Problem {
@@ -16,6 +16,7 @@ interface Problem {
   topics?: string[];
   acceptance_rate?: number;
   status?: string;
+  isPremium?: boolean;
 }
 
 type SortField = 'frontendId' | 'difficulty' | 'acceptance_rate';
@@ -130,32 +131,102 @@ export const ProblemsPage: React.FC = () => {
 
   return (
     <div className="container animate-fade-in" style={{ padding: '2rem 1.5rem', minHeight: 'calc(100vh - 64px - 80px)', maxWidth: '1100px', margin: '0 auto' }}>
-      <DailyChallengeBanner />
+      {/* Top Dashboard Section */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
+        <DailyChallengeBanner />
+        
+        {/* User Progress Widget */}
+        <div style={{ 
+          padding: '1.5rem', 
+          display: 'flex', 
+          flexDirection: 'column', 
+          justifyContent: 'center',
+          background: '#ffffff', 
+          borderRadius: '12px',
+          border: '1px solid #eaeaea',
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: '#f4f4f5', border: '1px solid #e4e4e7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Trophy size={20} color="#52525b" />
+              </div>
+              <div>
+                <h3 style={{ fontSize: '0.7rem', color: '#71717a', textTransform: 'uppercase', letterSpacing: '0.05em', margin: '0 0 0.15rem 0', fontWeight: 600 }}>Your Progress</h3>
+                <div style={{ fontSize: '1.15rem', fontWeight: 600, color: '#09090b' }}>{totalSolved} <span style={{ fontSize: '0.85rem', color: '#a1a1aa', fontWeight: 400 }}>/ {totalCount}</span></div>
+              </div>
+            </div>
+            
+            <button
+              onClick={handleRandomProblem}
+              className="btn"
+              style={{
+                borderRadius: '8px',
+                width: '32px',
+                height: '32px',
+                padding: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: '#fafafa',
+                border: '1px solid #eaeaea',
+                color: '#52525b',
+                transition: 'all 0.2s',
+                cursor: 'pointer'
+              }}
+              title="Pick One (Random)"
+              onMouseEnter={(e) => { e.currentTarget.style.background = '#f4f4f5'; e.currentTarget.style.borderColor = '#e4e4e7'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = '#fafafa'; e.currentTarget.style.borderColor = '#eaeaea'; }}
+            >
+              <Shuffle size={14} />
+            </button>
+          </div>
+          
+          {/* Progress Bar */}
+          <div style={{ width: '100%', height: '6px', background: '#f4f4f5', borderRadius: '999px', overflow: 'hidden' }}>
+            <div style={{ 
+              width: `${totalCount > 0 ? (totalSolved / totalCount) * 100 : 0}%`, 
+              height: '100%', 
+              background: '#10b981',
+              borderRadius: '999px',
+              transition: 'width 1s cubic-bezier(0.4, 0, 0.2, 1)'
+            }} />
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
+             <span style={{ fontSize: '0.7rem', fontWeight: 500, color: '#71717a' }}>
+               {totalCount > 0 ? ((totalSolved / totalCount) * 100).toFixed(1) : 0}% Completed
+             </span>
+          </div>
+        </div>
+      </div>
 
-      {/* Top Controls Bar */}
+      {/* Controls Bar */}
       <div className="flex-between" style={{ marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem', alignItems: 'center' }}>
-        <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flex: '1 1 300px', maxWidth: '550px' }}>
+        <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flex: '1 1 300px' }}>
           {/* Search Input Pill */}
-          <div style={{ position: 'relative', flex: 1 }}>
-            <Search size={16} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
+          <div style={{ position: 'relative', flex: 1, maxWidth: '400px' }}>
+            <Search size={16} style={{ position: 'absolute', left: '1.25rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }} />
             <input
               id="search-problems"
               type="text"
-              placeholder="Search questions"
+              placeholder="Search questions..."
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               style={{
-                paddingLeft: '2.5rem',
-                paddingRight: '1rem',
-                paddingTop: '0.55rem',
-                paddingBottom: '0.55rem',
+                paddingLeft: '2.75rem',
+                paddingRight: '1.25rem',
+                paddingTop: '0.65rem',
+                paddingBottom: '0.65rem',
                 width: '100%',
                 borderRadius: '9999px',
-                background: 'var(--bg-secondary)',
-                border: '1px solid transparent',
-                fontSize: '0.9rem',
-                color: 'var(--text-primary)',
+                background: '#ffffff',
+                border: '1px solid #e2e8f0',
+                fontSize: '0.95rem',
+                color: '#1e293b',
+                boxShadow: '0 2px 4px rgba(0,0,0,0.02)',
+                transition: 'all 0.2s'
               }}
+              onFocus={(e) => { e.currentTarget.style.borderColor = '#6366f1'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(99, 102, 241, 0.1)'; }}
+              onBlur={(e) => { e.currentTarget.style.borderColor = '#e2e8f0'; e.currentTarget.style.boxShadow = '0 2px 4px rgba(0,0,0,0.02)'; }}
             />
           </div>
 
@@ -165,19 +236,20 @@ export const ProblemsPage: React.FC = () => {
             className="btn btn-secondary"
             style={{
               borderRadius: '50%',
-              width: '38px',
-              height: '38px',
+              width: '42px',
+              height: '42px',
               padding: 0,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: 'var(--bg-secondary)',
-              border: '1px solid var(--border-color)',
-              color: 'var(--text-primary)',
+              background: '#ffffff',
+              border: '1px solid #e2e8f0',
+              color: '#475569',
+              boxShadow: '0 2px 4px rgba(0,0,0,0.02)',
             }}
             title="Sort by Number"
           >
-            <ArrowUpDown size={16} />
+            <ArrowUpDown size={18} />
           </button>
 
           {/* Filter Toggle Button */}
@@ -186,61 +258,20 @@ export const ProblemsPage: React.FC = () => {
             className="btn btn-secondary"
             style={{
               borderRadius: '50%',
-              width: '38px',
-              height: '38px',
+              width: '42px',
+              height: '42px',
               padding: 0,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: showFilters || difficulty || topic ? 'rgba(0, 0, 0, 0.06)' : 'var(--bg-secondary)',
-              border: `1px solid ${showFilters || difficulty || topic ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-              color: showFilters || difficulty || topic ? 'var(--accent-primary)' : 'var(--text-primary)',
+              background: showFilters || difficulty || topic ? '#e0e7ff' : '#ffffff',
+              border: `1px solid ${showFilters || difficulty || topic ? '#c7d2fe' : '#e2e8f0'}`,
+              color: showFilters || difficulty || topic ? '#4f46e5' : '#475569',
+              boxShadow: '0 2px 4px rgba(0,0,0,0.02)',
             }}
             title="Filter Questions"
           >
-            <Filter size={16} />
-          </button>
-        </div>
-
-        {/* Right Controls: Solved Progress & Random Problem */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', color: 'var(--text-secondary)', fontSize: '0.9rem', fontWeight: 500 }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" style={{ transform: 'rotate(-90deg)' }}>
-              <circle cx="12" cy="12" r="10" fill="none" stroke="var(--border-color)" strokeWidth="4" />
-              <circle 
-                cx="12" 
-                cy="12" 
-                r="10" 
-                fill="none" 
-                stroke="var(--success)" 
-                strokeWidth="4" 
-                strokeDasharray="62.83" 
-                strokeDashoffset={totalCount > 0 ? 62.83 - (62.83 * (totalSolved / totalCount)) : 62.83}
-                strokeLinecap="round"
-                style={{ transition: 'stroke-dashoffset 0.5s ease' }}
-              />
-            </svg>
-            <span><strong style={{ color: 'var(--text-primary)' }}>{totalSolved}/{totalCount}</strong> Solved</span>
-          </div>
-
-          <button
-            onClick={handleRandomProblem}
-            className="btn btn-secondary"
-            style={{
-              borderRadius: '50%',
-              width: '38px',
-              height: '38px',
-              padding: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--text-secondary)',
-            }}
-            title="Pick One (Random)"
-          >
-            <Shuffle size={18} />
+            <Filter size={18} />
           </button>
         </div>
       </div>
@@ -297,14 +328,25 @@ export const ProblemsPage: React.FC = () => {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  padding: '0.85rem 1.25rem',
+                  padding: '1rem 1.5rem',
                   borderRadius: '12px',
-                  background: idx % 2 === 0 ? 'var(--bg-secondary)' : 'transparent',
-                  transition: 'background-color 0.15s',
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border-color)',
+                  marginBottom: '8px',
+                  transition: 'all 0.2s ease',
                   cursor: 'pointer',
+                  boxShadow: 'var(--shadow-sm)'
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(0, 0, 0, 0.04)'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = idx % 2 === 0 ? 'var(--bg-secondary)' : 'transparent'; }}
+                onMouseEnter={(e) => { 
+                  e.currentTarget.style.transform = 'translateY(-2px)';
+                  e.currentTarget.style.boxShadow = 'var(--shadow-md)';
+                  e.currentTarget.style.borderColor = '#d1d5db';
+                }}
+                onMouseLeave={(e) => { 
+                  e.currentTarget.style.transform = 'translateY(0)';
+                  e.currentTarget.style.boxShadow = 'var(--shadow-sm)';
+                  e.currentTarget.style.borderColor = 'var(--border-color)';
+                }}
               >
                 {/* Left: Status & Title */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flex: 1, minWidth: 0 }}>

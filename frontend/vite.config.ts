@@ -7,15 +7,18 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:8001',
+        target: 'http://127.0.0.1:5000',
         changeOrigin: true,
         // rewrite: (path) => path.replace(/^\/api/, '') // Unneeded since backend routes start with /api
       },
       '/socket.io': {
-        target: 'http://127.0.0.1:8001',
+        target: 'http://127.0.0.1:5000',
         ws: true,
         changeOrigin: true,
       }
     }
+  },
+  build: {
+    chunkSizeWarningLimit: 1600,
   }
 })
