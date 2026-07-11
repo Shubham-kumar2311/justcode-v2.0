@@ -108,6 +108,20 @@ implementation_plan.md
 task.md
 walkthrough.md
 
+# Security: Private keys and certificates (NEVER commit these)
+*.pem
+*.key
+*.p12
+*.pfx
+*.cert
+*.crt
+*.p8
+
+# Test & utility scripts (local dev only)
+backend/test_email.ts
+backend/test_ai.ts
+backend/clear_redis.ts
+
 # vuepress build output
 .vuepress/dist
 

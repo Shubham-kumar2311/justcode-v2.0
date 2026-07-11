@@ -39,6 +39,7 @@ import { notificationRoutes } from './features/notifications/notification.routes
 import { roomRoutes } from './features/rooms/room.routes';
 
 const app = express();
+app.set('trust proxy', 1); // Trust first proxy (Nginx) for rate limiting
 const httpServer = http.createServer(app);
 
 // Middleware
@@ -51,7 +52,7 @@ app.use(express.urlencoded({ extended: true }));
 
 // Admin BullMQ Dashboard
 app.use('/api/admin/queues', requireAuth, requireRole('admin'), bullBoardRouter);
-app.use(cookieParser());
+app.use(cookieParser());``
 
 // Initialize Passport
 import passport from './config/passport';
